@@ -24,7 +24,7 @@
    8.0,
    8.0
   ],
-  "devicewidth": 762.0,
+  "devicewidth": 880.0,
   "description": "Éditeur de tablature guitare : import/export, lecture/écriture des clips MIDI",
   "boxes": [
    {
@@ -70,9 +70,10 @@
      "id": "js",
      "maxclass": "newobj",
      "text": "js tablive.js",
-     "numinlets": 1,
-     "numoutlets": 3,
+     "numinlets": 2,
+     "numoutlets": 4,
      "outlettype": [
+      "",
       "",
       "",
       ""
@@ -91,8 +92,10 @@
      "maxclass": "jsui",
      "filename": "tabview.js",
      "numinlets": 1,
-     "numoutlets": 1,
+     "numoutlets": 3,
      "outlettype": [
+      "",
+      "",
       ""
      ],
      "parameter_enable": 0,
@@ -100,14 +103,40 @@
       20,
       400,
       600,
-      146
+      124
      ],
      "presentation": 1,
      "presentation_rect": [
       2,
       2,
       600,
-      146
+      124
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "fretpad",
+     "maxclass": "jsui",
+     "filename": "fretpad.js",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "parameter_enable": 0,
+     "patching_rect": [
+      20,
+      530,
+      600,
+      20
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      2,
+      128,
+      600,
+      20
      ]
     }
    },
@@ -141,7 +170,7 @@
      ],
      "patching_rect": [
       220,
-      560,
+      580,
       600,
       22
      ],
@@ -330,87 +359,6 @@
    },
    {
     "box": {
-     "id": "fret",
-     "maxclass": "live.numbox",
-     "numinlets": 1,
-     "numoutlets": 2,
-     "outlettype": [
-      "",
-      "float"
-     ],
-     "parameter_enable": 1,
-     "patching_rect": [
-      520,
-      20,
-      44,
-      15
-     ],
-     "presentation": 1,
-     "presentation_rect": [
-      662,
-      44,
-      44,
-      15
-     ],
-     "varname": "Case",
-     "saved_attribute_attributes": {
-      "valueof": {
-       "parameter_longname": "Case",
-       "parameter_shortname": "Case",
-       "parameter_type": 1,
-       "parameter_unitstyle": 0,
-       "parameter_mmin": 0,
-       "parameter_mmax": 24,
-       "parameter_initial_enable": 1,
-       "parameter_initial": [
-        0
-       ]
-      }
-     }
-    }
-   },
-   {
-    "box": {
-     "id": "p_fret",
-     "maxclass": "newobj",
-     "text": "prepend fret",
-     "numinlets": 1,
-     "numoutlets": 1,
-     "outlettype": [
-      ""
-     ],
-     "patching_rect": [
-      520,
-      50,
-      90,
-      22
-     ]
-    }
-   },
-   {
-    "box": {
-     "id": "c_fret",
-     "maxclass": "comment",
-     "text": "Case",
-     "numinlets": 1,
-     "numoutlets": 0,
-     "patching_rect": [
-      570,
-      20,
-      50,
-      18
-     ],
-     "presentation": 1,
-     "presentation_rect": [
-      606,
-      42,
-      56,
-      18
-     ]
-    }
-   },
-   {
-    "box": {
      "id": "bars",
      "maxclass": "live.numbox",
      "numinlets": 1,
@@ -421,7 +369,7 @@
      ],
      "parameter_enable": 1,
      "patching_rect": [
-      620,
+      520,
       20,
       44,
       15
@@ -429,7 +377,7 @@
      "presentation": 1,
      "presentation_rect": [
       662,
-      64,
+      44,
       44,
       15
      ],
@@ -461,7 +409,7 @@
       ""
      ],
      "patching_rect": [
-      620,
+      520,
       50,
       90,
       22
@@ -476,7 +424,7 @@
      "numinlets": 1,
      "numoutlets": 0,
      "patching_rect": [
-      670,
+      570,
       20,
       50,
       18
@@ -484,7 +432,7 @@
      "presentation": 1,
      "presentation_rect": [
       606,
-      62,
+      42,
       56,
       18
      ]
@@ -502,7 +450,7 @@
      ],
      "parameter_enable": 1,
      "patching_rect": [
-      720,
+      620,
       20,
       44,
       15
@@ -510,7 +458,7 @@
      "presentation": 1,
      "presentation_rect": [
       662,
-      84,
+      64,
       44,
       15
      ],
@@ -542,7 +490,7 @@
       ""
      ],
      "patching_rect": [
-      720,
+      620,
       50,
       90,
       22
@@ -557,7 +505,7 @@
      "numinlets": 1,
      "numoutlets": 0,
      "patching_rect": [
-      770,
+      670,
       20,
       50,
       18
@@ -565,7 +513,7 @@
      "presentation": 1,
      "presentation_rect": [
       606,
-      82,
+      62,
       56,
       18
      ]
@@ -917,6 +865,361 @@
    },
    {
     "box": {
+     "id": "technique",
+     "maxclass": "live.menu",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "",
+      "float"
+     ],
+     "parameter_enable": 1,
+     "patching_rect": [
+      640,
+      20,
+      110,
+      15
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      20,
+      110,
+      15
+     ],
+     "varname": "Technique",
+     "saved_attribute_attributes": {
+      "valueof": {
+       "parameter_longname": "Technique",
+       "parameter_shortname": "Technique",
+       "parameter_type": 2,
+       "parameter_enum": [
+        "Aucune",
+        "Hammer / Pull",
+        "Slide",
+        "Bend ½ ton",
+        "Bend 1 ton",
+        "Bend 1½ ton",
+        "Bend 1 ton relâché",
+        "Vibrato",
+        "Palm mute",
+        "Note morte"
+       ],
+       "parameter_mmax": 9,
+       "parameter_initial_enable": 1,
+       "parameter_initial": [
+        0
+       ]
+      }
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "p_tech",
+     "maxclass": "newobj",
+     "text": "prepend tech",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      640,
+      50,
+      80,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_tech",
+     "maxclass": "comment",
+     "text": "Technique",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      640,
+      0,
+      160,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      2,
+      110,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "bendrange",
+     "maxclass": "live.numbox",
+     "numinlets": 1,
+     "numoutlets": 2,
+     "outlettype": [
+      "",
+      "float"
+     ],
+     "parameter_enable": 1,
+     "patching_rect": [
+      760,
+      20,
+      44,
+      15
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      826,
+      42,
+      44,
+      15
+     ],
+     "varname": "Plage bend",
+     "saved_attribute_attributes": {
+      "valueof": {
+       "parameter_longname": "Plage bend",
+       "parameter_shortname": "Plage bend",
+       "parameter_type": 1,
+       "parameter_unitstyle": 0,
+       "parameter_mmin": 1,
+       "parameter_mmax": 48,
+       "parameter_initial_enable": 1,
+       "parameter_initial": [
+        2
+       ]
+      }
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "p_bendrange",
+     "maxclass": "newobj",
+     "text": "prepend bendrange",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      760,
+      50,
+      110,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_bendrange",
+     "maxclass": "comment",
+     "text": "Plage bend",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      810,
+      20,
+      170,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      40,
+      60,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_bendhint",
+     "maxclass": "comment",
+     "text": "en demi-tons, même valeur que sur l'instrument",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      810,
+      40,
+      170,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      60,
+      112,
+      40
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "chord",
+     "maxclass": "live.menu",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "",
+      "float"
+     ],
+     "parameter_enable": 1,
+     "patching_rect": [
+      880,
+      20,
+      110,
+      15
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      662,
+      84,
+      96,
+      15
+     ],
+     "varname": "Accord",
+     "saved_attribute_attributes": {
+      "valueof": {
+       "parameter_longname": "Accord",
+       "parameter_shortname": "Accord",
+       "parameter_type": 2,
+       "parameter_enum": [
+        "Note seule",
+        "Do (C)",
+        "Ré (D)",
+        "Ré m (Dm)",
+        "Mi (E)",
+        "Mi m (Em)",
+        "Fa (F)",
+        "Sol (G)",
+        "La (A)",
+        "La m (Am)",
+        "Si 7 (B7)",
+        "Power corde 6",
+        "Power corde 5",
+        "Barré maj. corde 6",
+        "Barré min. corde 6",
+        "Barré maj. corde 5",
+        "Barré min. corde 5"
+       ],
+       "parameter_mmax": 16,
+       "parameter_initial_enable": 1,
+       "parameter_initial": [
+        0
+       ]
+      }
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "p_chord",
+     "maxclass": "newobj",
+     "text": "prepend chord",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      880,
+      50,
+      86,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_chord",
+     "maxclass": "comment",
+     "text": "Accord",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      880,
+      0,
+      60,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      606,
+      82,
+      56,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "b_dup",
+     "maxclass": "message",
+     "text": "Dupliquer mesure",
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      880,
+      120,
+      100,
+      22
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      106,
+      110,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "t_b_dup",
+     "maxclass": "newobj",
+     "text": "t b",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      "bang"
+     ],
+     "patching_rect": [
+      880,
+      150,
+      30,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "m_dupbar",
+     "maxclass": "message",
+     "text": "dupbar",
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      880,
+      180,
+      50,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "midiin",
      "maxclass": "newobj",
      "text": "midiin",
@@ -943,7 +1246,7 @@
      "outlettype": [],
      "patching_rect": [
       700,
-      340,
+      380,
       52,
       22
      ]
@@ -995,6 +1298,30 @@
      ],
      "destination": [
       "js",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "fretpad",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "view",
+      1
+     ],
+     "destination": [
+      "fretpad",
       0
      ]
     }
@@ -1079,30 +1406,6 @@
      ],
      "destination": [
       "js",
-      0
-     ]
-    }
-   },
-   {
-    "patchline": {
-     "source": [
-      "fret",
-      0
-     ],
-     "destination": [
-      "p_fret",
-      0
-     ]
-    }
-   },
-   {
-    "patchline": {
-     "source": [
-      "p_fret",
-      0
-     ],
-     "destination": [
-      "view",
       0
      ]
     }
@@ -1362,8 +1665,152 @@
    {
     "patchline": {
      "source": [
+      "technique",
+      0
+     ],
+     "destination": [
+      "p_tech",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "p_tech",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "bendrange",
+      0
+     ],
+     "destination": [
+      "p_bendrange",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "p_bendrange",
+      0
+     ],
+     "destination": [
+      "js",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "view",
+      2
+     ],
+     "destination": [
+      "viewbar",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chord",
+      0
+     ],
+     "destination": [
+      "p_chord",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "p_chord",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "b_dup",
+      0
+     ],
+     "destination": [
+      "t_b_dup",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "t_b_dup",
+      0
+     ],
+     "destination": [
+      "m_dupbar",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "m_dupbar",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
       "midiin",
       0
+     ],
+     "destination": [
+      "midiout",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "midiin",
+      0
+     ],
+     "destination": [
+      "js",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "js",
+      3
      ],
      "destination": [
       "midiout",
