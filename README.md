@@ -32,15 +32,19 @@ Si la console Max affiche `js: can't find file tablive.js`, ajoute le dossier da
 | Geste | Effet |
 |---|---|
 | Clic sur un bouton de case (0 à 24, sous la tablature) | Choisit la case des prochaines notes, et change la case de la note sélectionnée |
+| Clic sur un bouton de durée (1/16, 1/8, 1/4, 1/2, 1) | Choisit la durée des prochaines notes, et change la durée de la note sélectionnée |
+| Menu **Accord**, puis clic dans la tablature | Pose l'accord entier au temps cliqué. Les formes « Power », « Barré » sont mobiles : leur position vient du bouton de case choisi (Barré maj. corde 6 + case 3 = Sol barré). « Note seule » revient à la saisie note par note. |
+| Bouton **Dupliquer mesure** | Copie la mesure de la note sélectionnée (ou la première mesure affichée) dans la mesure suivante |
+| Molette de la souris | Fait défiler les mesures |
 | Clic sur une corde vide | Pose une note avec la case choisie |
 | Clic sur une note puis glisser vers le haut ou le bas | Change la case |
 | Double-clic ou Alt+clic | Supprime la note |
 | Maj+clic / Cmd+clic | Allonge / raccourcit la note d'une double croche |
 | Clic sur une note, puis choix dans le menu **Technique** | Applique la technique à la note sélectionnée (contour blanc). « Aucune » l'enlève. |
-| Réglage **Vue** | Première mesure affichée (défilement) |
+| Réglage **Vue** | Première mesure affichée (suit aussi la molette) |
 | Réglage **Mesures** | Longueur de la tablature |
 
-La grille de l'éditeur est la double croche. Une note posée sonne une double croche ; allonge-la avec Maj+clic.
+La grille de l'éditeur est la double croche. Une note posée prend la durée choisie dans les boutons de durée ; Maj+clic et Cmd+clic l'allongent ou la raccourcissent d'une double croche. Les formes d'accord sont prévues pour une guitare à 6 cordes, quel que soit l'accordage.
 
 Pour les tabs texte trouvées sur internet, une colonne de caractères vaut 1/8 de noire (une triple croche) et les barres de mesure ne comptent pas dans le temps. Les tabs ASCII n'ont pas de rythme précis, donc le résultat est approximatif. Une ligne `# tabguitar: beatsPerColumn=0.25` dans le fichier change cette valeur (0.25 = une colonne par double croche). Les fichiers exportés par le device contiennent déjà cette ligne et se relisent exactement.
 

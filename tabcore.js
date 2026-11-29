@@ -858,6 +858,98 @@ function matchNote(notes, pitch, pos, tuning, capo) {
   return best;
 }
 
+// ---------------------------------------------------------------------------
+// Saisie rapide : durées, accords, duplication de mesure
+// ---------------------------------------------------------------------------
+
+// Durées proposées par les boutons, en noires.
+var DURATIONS = [
+  { name: "1/16", beats: 0.25 },
+  { name: "1/8", beats: 0.5 },
+  { name: "1/4", beats: 1 },
+  { name: "1/2", beats: 2 },
+  { name: "1", beats: 4 }
+];
+
+// Formes d'accord pour 6 cordes, de la corde 6 (grave) à la corde 1.
+// null = corde non jouée. Les formes "movable" sont décalées de la case
+// choisie dans la rangée de boutons (la case 0 de la forme devient cette case).
+// L'ordre est celui du menu "Accord" du device.
+var CHORDS = [
+  { name: "Note seule" },
+  { name: "Do (C)", frets: [null, 3, 2, 0, 1, 0] },
+  { name: "Ré (D)", frets: [null, null, 0, 2, 3, 2] },
+  { name: "Ré m (Dm)", frets: [null, null, 0, 2, 3, 1] },
+  { name: "Mi (E)", frets: [0, 2, 2, 1, 0, 0] },
+  { name: "Mi m (Em)", frets: [0, 2, 2, 0, 0, 0] },
+  { name: "Fa (F)", frets: [1, 3, 3, 2, 1, 1] },
+  { name: "Sol (G)", frets: [3, 2, 0, 0, 0, 3] },
+  { name: "La (A)", frets: [null, 0, 2, 2, 2, 0] },
+  { name: "La m (Am)", frets: [null, 0, 2, 2, 1, 0] },
+  { name: "Si 7 (B7)", frets: [null, 2, 1, 2, 0, 2] },
+  { name: "Power corde 6", frets: [0, 2, 2, null, null, null], movable: true },
+  { name: "Power corde 5", frets: [null, 0, 2, 2, null, null], movable: true },
+  { name: "Barré maj. corde 6", frets: [0, 2, 2, 1, 0, 0], movable: true },
+  { name: "Barré min. corde 6", frets: [0, 2, 2, 0, 0, 0], movable: true },
+  { name: "Barré maj. corde 5", frets: [null, 0, 2, 2, 2, 0], movable: true },
+  { name: "Barré min. corde 5", frets: [null, 0, 2, 2, 1, 0], movable: true }
+];
+
+// Pose un accord entier au temps donné. Retourne un message d'erreur ou null.
+function editChord(notes, time, index, baseFret, duration, stringCount) {
+  var chord = CHORDS[index];
+  if (!chord || !chord.frets) return "Choisis un accord dans le menu";
+  if (stringCount !== 6) return "Les formes d'accord sont prévues pour 6 cordes";
+  var base = chord.movable ? (baseFret || 0) : 0;
+  for (var i = 0; i < chord.frets.length; i++) {
+    if (chord.frets[i] === null) continue;
+    var fret = chord.frets[i] + base;
+    if (fret > MAX_FRET) return "Accord trop haut sur le manche";
+  }
+  for (i = 0; i < chord.frets.length; i++) {
+    var string = 6 - i;
+    if (chord.frets[i] === null) {
+      // corde non jouée : on retire une note qui commencerait au même temps
+      var j = noteIndexAt(notes, string, time);
+      if (j >= 0 && Math.abs(notes[j].start - time) < EPS) notes.splice(j, 1);
+      continue;
+    }
+    editAdd(notes, string, time, chord.frets[i] + base, duration);
+  }
+  return null;
+}
+
+function editSetDuration(notes, string, time, duration) {
+  var i = noteIndexAt(notes, string, time);
+  if (i < 0) return notes;
+  var n = notes[i];
+  n.duration = Math.max(0.0625, Math.min(duration, nextStartOnString(notes, string, n.start) - n.start));
+  return notes;
+}
+
+// Copie la mesure bar (comptée depuis 0) dans la mesure suivante, en
+// remplaçant ce qui s'y trouvait.
+function duplicateBar(notes, bar, beatsPerBar) {
+  var start = bar * beatsPerBar;
+  var end = start + beatsPerBar;
+  var kept = [];
+  var copies = [];
+  for (var i = 0; i < notes.length; i++) {
+    var n = notes[i];
+    if (n.start >= end - EPS && n.start < end + beatsPerBar - EPS) continue;
+    if (n.start >= start - EPS && n.start < end - EPS) {
+      var c = {};
+      for (var k in n) if (n.hasOwnProperty(k)) c[k] = n[k];
+      c.start = n.start + beatsPerBar;
+      c.duration = Math.min(n.duration, end + beatsPerBar - c.start);
+      copies.push(c);
+      if (n.start + n.duration > end) n.duration = end - n.start;
+    }
+    kept.push(n);
+  }
+  return sortNotes(kept.concat(copies));
+}
+
 var api = {
   TUNINGS: TUNINGS,
   MAX_FRET: MAX_FRET,
@@ -886,7 +978,12 @@ var api = {
   renderLiveNotes: renderLiveNotes,
   bendAt: bendAt,
   hasPitchBend: hasPitchBend,
-  matchNote: matchNote
+  matchNote: matchNote,
+  DURATIONS: DURATIONS,
+  CHORDS: CHORDS,
+  editChord: editChord,
+  editSetDuration: editSetDuration,
+  duplicateBar: duplicateBar
 };
 
 for (var key in api) {

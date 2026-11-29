@@ -235,4 +235,20 @@ test("édition de la technique d'une note", () => {
   assert.strictEqual(n[0].tech, undefined);
 });
 
+test("saisie rapide : accord ouvert, accord mobile, durée, duplication de mesure", () => {
+  let n = [];
+  assert.strictEqual(core.editChord(n, 0, 1, 0, 1, 6), null);           // Do
+  assert.deepStrictEqual(n.map(x => x.string + ":" + x.fret).sort(), ["1:0", "2:1", "3:0", "4:2", "5:3"]);
+  core.editChord(n, 0, 12, 5, 1, 6);                                     // Power corde 5 en case 5
+  assert.deepStrictEqual(n.map(x => x.string + ":" + x.fret).sort(), ["3:7", "4:7", "5:5"]);
+  assert.ok(core.editChord(n, 0, 13, 23, 1, 6));                         // trop haut : erreur
+  assert.ok(core.editChord(n, 0, 1, 0, 1, 7));                           // 7 cordes : erreur
+  core.editSetDuration(n, 5, 0, 2);
+  assert.strictEqual(n.find(x => x.string === 5).duration, 2);
+  n.push({ string: 1, fret: 3, start: 5, duration: 1 });                 // déjà dans la mesure 2
+  n = core.duplicateBar(n, 0, 4);
+  const bar2 = n.filter(x => x.start >= 4).map(x => x.string + ":" + x.fret + "@" + x.start).sort();
+  assert.deepStrictEqual(bar2, ["3:7@4", "4:7@4", "5:5@4"]);
+});
+
 console.log("\n" + passed + " tests réussis");

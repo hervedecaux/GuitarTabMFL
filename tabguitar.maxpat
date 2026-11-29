@@ -92,8 +92,9 @@
      "maxclass": "jsui",
      "filename": "tabview.js",
      "numinlets": 1,
-     "numoutlets": 2,
+     "numoutlets": 3,
      "outlettype": [
+      "",
       "",
       ""
      ],
@@ -1059,6 +1060,166 @@
    },
    {
     "box": {
+     "id": "chord",
+     "maxclass": "live.menu",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "",
+      "float"
+     ],
+     "parameter_enable": 1,
+     "patching_rect": [
+      880,
+      20,
+      110,
+      15
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      662,
+      84,
+      96,
+      15
+     ],
+     "varname": "Accord",
+     "saved_attribute_attributes": {
+      "valueof": {
+       "parameter_longname": "Accord",
+       "parameter_shortname": "Accord",
+       "parameter_type": 2,
+       "parameter_enum": [
+        "Note seule",
+        "Do (C)",
+        "Ré (D)",
+        "Ré m (Dm)",
+        "Mi (E)",
+        "Mi m (Em)",
+        "Fa (F)",
+        "Sol (G)",
+        "La (A)",
+        "La m (Am)",
+        "Si 7 (B7)",
+        "Power corde 6",
+        "Power corde 5",
+        "Barré maj. corde 6",
+        "Barré min. corde 6",
+        "Barré maj. corde 5",
+        "Barré min. corde 5"
+       ],
+       "parameter_mmax": 16,
+       "parameter_initial_enable": 1,
+       "parameter_initial": [
+        0
+       ]
+      }
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "p_chord",
+     "maxclass": "newobj",
+     "text": "prepend chord",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      880,
+      50,
+      86,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_chord",
+     "maxclass": "comment",
+     "text": "Accord",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      880,
+      0,
+      60,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      606,
+      82,
+      56,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "b_dup",
+     "maxclass": "message",
+     "text": "Dupliquer mesure",
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      880,
+      120,
+      100,
+      22
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      106,
+      110,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "t_b_dup",
+     "maxclass": "newobj",
+     "text": "t b",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      "bang"
+     ],
+     "patching_rect": [
+      880,
+      150,
+      30,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "m_dupbar",
+     "maxclass": "message",
+     "text": "dupbar",
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      880,
+      180,
+      50,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "midiin",
      "maxclass": "newobj",
      "text": "midiin",
@@ -1545,6 +1706,78 @@
      ],
      "destination": [
       "js",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "view",
+      2
+     ],
+     "destination": [
+      "viewbar",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "chord",
+      0
+     ],
+     "destination": [
+      "p_chord",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "p_chord",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "b_dup",
+      0
+     ],
+     "destination": [
+      "t_b_dup",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "t_b_dup",
+      0
+     ],
+     "destination": [
+      "m_dupbar",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "m_dupbar",
+      0
+     ],
+     "destination": [
+      "view",
       0
      ]
     }

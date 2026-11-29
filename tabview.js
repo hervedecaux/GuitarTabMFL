@@ -7,19 +7,23 @@
 //   double-clic ou Alt+clic      -> supprime la note
 //   Maj+clic / Cmd+clic          -> allonge / raccourcit la note d'une double croche
 //   clic sur une note            -> la sélectionne (contour blanc) ; le menu
-//                                   "Technique" s'applique à la note sélectionnée
+//                                   "Technique" et les boutons de case et de
+//                                   durée s'appliquent à la note sélectionnée
+//   clic avec un accord choisi   -> pose l'accord entier au temps cliqué
+//   molette                      -> fait défiler les mesures
 //
-// Messages reçus : state <json>, fret <n>, viewbar <n>, zoom <pixels par double croche>,
-//                  tech <index>
+// Messages reçus : state <json>, fret <n>, dur <noires>, viewbar <n>,
+//                  zoom <pixels par double croche>, tech <index>, chord <index>, dupbar
 // Messages envoyés : sortie 0 -> edit_add / edit_remove / edit_fret / edit_len / edit_tech (vers tablive.js)
-//                   sortie 1 -> set <case> (vers fretpad.js, case de la note sélectionnée)
+//                   sortie 1 -> set <case>, setdur <noires> (vers fretpad.js)
+//                   sortie 2 -> set <mesure> (vers le réglage "Vue")
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
 mgraphics.autofill = 0;
 
 inlets = 1;
-outlets = 2;
+outlets = 3;
 
 var S = { notes: [], labels: ["e", "B", "G", "D", "A", "E"], strings: 6, bars: 4, beatsPerBar: 4, step: 0.25 };
 var firstBar = 0;
@@ -27,6 +31,9 @@ var stepWidth = 10;
 var currentFret = 0;
 var drag = null;
 var selected = null;      // { s: corde, t: temps de départ }
+var currentDur = 0.25;    // durée des prochaines notes, en noires
+var currentChord = 0;     // 0 = note seule
+var wheelAccum = 0;
 
 var LEFT = 22;
 var TOP = 16;
@@ -100,6 +107,31 @@ function state(json) {
 function fret(n) {
   currentFret = Math.max(0, Math.min(24, n | 0));
   if (selected) outlet(0, "edit_fret", selected.s, selected.t, currentFret);
+}
+
+function dur(beats) {
+  currentDur = beats;
+  if (selected) outlet(0, "edit_dur", selected.s, selected.t, beats);
+}
+
+function chord(index) {
+  currentChord = index | 0;
+  if (currentChord) selected = null;
+  mgraphics.redraw();
+}
+
+// Duplique la mesure de la note sélectionnée, ou la première mesure affichée.
+function dupbar() {
+  var bar = selected ? Math.floor(selected.t / S.beatsPerBar + 1e-6) : firstBar;
+  outlet(0, "dup_bar", bar);
+}
+
+function scrollTo(bar) {
+  var b = Math.max(0, Math.min(S.bars - 1, bar));
+  if (b === firstBar) return;
+  firstBar = b;
+  outlet(2, "set", firstBar + 1);
+  mgraphics.redraw();
 }
 
 function viewbar(n) {
@@ -215,6 +247,15 @@ function paint() {
     }
   }
 
+  if (currentChord) {
+    g.select_font_face("Arial");
+    g.set_font_size(9);
+    g.set_source_rgba(0.45, 0.75, 1.0, 1);
+    var hint = "Mode accord : clic = accord entier";
+    g.move_to(w - g.text_measure(hint)[0] - 4, 10);
+    g.show_text(hint);
+  }
+
   // Indication de défilement
   if (firstBar > 0) {
     g.set_source_rgba(COLORS.label);
@@ -244,12 +285,18 @@ function onclick(x, y, button, cmd, shift, capslock, option, ctrl) {
   if (n) {
     selected = { s: n.string, t: n.start };
     outlet(1, "set", n.fret);
+    outlet(1, "setdur", n.duration);
     mgraphics.redraw();
     drag = { s: n.string, t: n.start, y0: y, fret0: n.fret, last: n.fret };
     return;
   }
+  if (currentChord) {
+    selected = null;
+    outlet(0, "edit_chord", hit.t, currentChord, currentFret, currentDur);
+    return;
+  }
   selected = { s: hit.s, t: hit.t };
-  outlet(0, "edit_add", hit.s, hit.t, currentFret);
+  outlet(0, "edit_add", hit.s, hit.t, currentFret, currentDur);
   drag = { s: hit.s, t: hit.t, y0: y, fret0: currentFret, last: currentFret };
 }
 onclick.local = 1;
@@ -275,6 +322,16 @@ function ondrag(x, y, button) {
   }
 }
 ondrag.local = 1;
+
+function onwheel(x, y, dx, dy) {
+  // Un cran de molette (vertical ou horizontal) = une mesure
+  wheelAccum += Math.abs(dx) > Math.abs(dy) ? -dx : dy;
+  if (Math.abs(wheelAccum) < 0.5) return;
+  var step = wheelAccum > 0 ? -1 : 1;
+  wheelAccum = 0;
+  scrollTo(firstBar + step);
+}
+onwheel.local = 1;
 
 function onresize() {
   mgraphics.redraw();

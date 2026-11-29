@@ -130,3 +130,16 @@ value = bytes[bytes.length - 2] + (bytes[bytes.length - 1] << 7);
 assert.strictEqual(value, 8192);          // retour au centre
 assert.strictEqual(ctx.active, null);
 console.log("ok   pitch bend joué en direct puis remis au centre");
+
+// Saisie rapide depuis l'éditeur
+ctx.clear();
+ctx.edit_chord(0, 1, 0, 2);                  // Do, une blanche
+assert.strictEqual(lastState().notes.length, 5);
+assert.ok(lastState().notes.every(n => n.duration === 2));
+ctx.edit_add(1, 2, 3, 0.5);                  // une croche
+assert.strictEqual(lastState().notes.find(n => n.start === 2).duration, 0.5);
+ctx.edit_dur(1, 2, 1);
+assert.strictEqual(lastState().notes.find(n => n.start === 2).duration, 1);
+ctx.dup_bar(0);
+assert.strictEqual(lastState().notes.filter(n => n.start >= 4).length, 6);
+console.log("ok   accord, durée et duplication de mesure : " + lastStatus());

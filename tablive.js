@@ -17,7 +17,9 @@
 //   loadfile <chemin>, savefile <chemin>, writeclip, readclip,
 //   edit_add <corde> <temps> <case>, edit_remove <corde> <temps>,
 //   edit_fret <corde> <temps> <case>, edit_len <corde> <temps> <delta>,
-//   edit_tech <corde> <temps> <index de technique>, bendrange <demi-tons>
+//   edit_tech <corde> <temps> <index de technique>, bendrange <demi-tons>,
+//   edit_chord <temps> <index d'accord> <case de base> <durée>,
+//   edit_dur <corde> <temps> <durée>, dup_bar <mesure>
 
 autowatch = 1;
 inlets = 2;
@@ -97,8 +99,9 @@ function clear() {
 
 // --- Édition (depuis tabview.js) -----------------------------------------------
 
-function edit_add(string, time, fret) {
-  core.editAdd(notes, string, time, fret, STEP);
+function edit_add(string, time, fret, duration) {
+  core.editAdd(notes, string, time, fret, duration > 0 ? duration : STEP);
+  fitBars();
   send();
   status("Note ajoutée : corde " + string + ", case " + fret + ", temps " + time + " (" + notes.length + " notes)");
 }
@@ -111,6 +114,28 @@ function edit_remove(string, time) {
 function edit_fret(string, time, fret) {
   core.editSetFret(notes, string, time, fret);
   send();
+}
+
+function edit_chord(time, index, baseFret, duration) {
+  var error = core.editChord(notes, time, index, baseFret, duration > 0 ? duration : STEP, tuningPitches.length);
+  if (error) { status(error); return; }
+  fitBars();
+  send();
+  status("Accord " + core.CHORDS[index].name + " posé");
+}
+
+function edit_dur(string, time, duration) {
+  core.editSetDuration(notes, string, time, duration);
+  fitBars();
+  send();
+}
+
+function dup_bar(bar) {
+  bar = Math.max(0, bar | 0);
+  notes = core.duplicateBar(notes, bar, BEATS_PER_BAR);
+  if (barCount < bar + 2) barCount = bar + 2;
+  send();
+  status("Mesure " + (bar + 1) + " copiée dans la mesure " + (bar + 2));
 }
 
 function edit_tech(string, time, index) {

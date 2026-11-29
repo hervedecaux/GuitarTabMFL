@@ -9,6 +9,8 @@ import sys
 
 TECHNIQUES = ["Aucune", "Hammer / Pull", "Slide", "Bend ½ ton", "Bend 1 ton", "Bend 1½ ton",
               "Bend 1 ton relâché", "Vibrato", "Palm mute", "Note morte"]
+# Mêmes noms et même ordre que CHORDS dans tabcore.js
+CHORDS = ["Note seule", "Do (C)", "Ré (D)", "Ré m (Dm)", "Mi (E)", "Mi m (Em)", "Fa (F)", "Sol (G)", "La (A)", "La m (Am)", "Si 7 (B7)", "Power corde 6", "Power corde 5", "Barré maj. corde 6", "Barré min. corde 6", "Barré maj. corde 5", "Barré min. corde 5"]
 TUNINGS = ["Standard", "Drop D", "Demi-ton bas", "Un ton bas", "Drop C", "DADGAD",
            "Open G", "Open D", "Open E", "7 cordes", "Basse 4"]
 boxes, lines = [], []
@@ -60,7 +62,7 @@ link("thisdev", 0, "m_init", 0)
 link("m_init", 0, "js", 0)
 
 # Éditeur graphique
-box("view", maxclass="jsui", filename="tabview.js", numinlets=1, numoutlets=2, outlettype=["", ""],
+box("view", maxclass="jsui", filename="tabview.js", numinlets=1, numoutlets=3, outlettype=["", "", ""],
     parameter_enable=0, patching_rect=[20, 400, 600, 124],
     presentation=1, presentation_rect=[2, 2, 600, 124])
 link("js", 0, "view", 0)
@@ -155,6 +157,30 @@ link("bendrange", 0, "p_bendrange", 0)
 link("p_bendrange", 0, "js", 0)
 comment("c_bendrange", "Plage bend", [810, 20, 170, 18], [764, 40, 60, 18])
 comment("c_bendhint", "en demi-tons, même valeur que sur l'instrument", [810, 40, 170, 18], [764, 60, 112, 40])
+
+# Le défilement à la molette met à jour le réglage "Vue"
+link("view", 2, "viewbar", 0)
+
+# Accord posé en un clic
+box("chord", maxclass="live.menu", numinlets=1, numoutlets=3, outlettype=["", "", "float"],
+    parameter_enable=1, patching_rect=[880, 20, 110, 15],
+    presentation=1, presentation_rect=[662, 84, 96, 15], varname="Accord",
+    saved_attribute_attributes={"valueof": {
+        "parameter_longname": "Accord", "parameter_shortname": "Accord",
+        "parameter_type": 2, "parameter_enum": CHORDS, "parameter_mmax": len(CHORDS) - 1,
+        "parameter_initial_enable": 1, "parameter_initial": [0]}})
+obj("p_chord", "prepend chord", 1, 1, [""], [880, 50, 86, 22])
+link("chord", 0, "p_chord", 0)
+link("p_chord", 0, "view", 0)
+comment("c_chord", "Accord", [880, 0, 60, 18], [606, 82, 56, 18])
+
+# Dupliquer la mesure
+msg("b_dup", "Dupliquer mesure", [880, 120, 100, 22], [764, 106, 110, 18])
+obj("t_b_dup", "t b", 1, 1, ["bang"], [880, 150, 30, 22])
+msg("m_dupbar", "dupbar", [880, 180, 50, 22])
+link("b_dup", 0, "t_b_dup", 0)
+link("t_b_dup", 0, "m_dupbar", 0)
+link("m_dupbar", 0, "view", 0)
 
 # MIDI : le jeu passe jusqu'à l'instrument ; le device y ajoute le pitch bend
 obj("midiin", "midiin", 1, 1, ["int"], [700, 300, 46, 22])
