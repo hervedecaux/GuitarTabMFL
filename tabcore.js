@@ -206,22 +206,38 @@ function parseAsciiTab(text, opts) {
       c = 0;
       while (c < body.length) {
         var ch = body.charAt(c);
-        if (isDigit(ch)) {
+        if (isDigit(ch) || ch === "x" || ch === "X") {
           var txt = ch;
-          if (isDigit(body.charAt(c + 1)) && parseInt(ch + body.charAt(c + 1), 10) <= MAX_FRET) {
+          if (isDigit(ch) && isDigit(body.charAt(c + 1)) && parseInt(ch + body.charAt(c + 1), 10) <= MAX_FRET) {
             txt += body.charAt(c + 1);
           }
-          var after = body.charAt(c + txt.length);
           var note = {
             string: s + 1,
-            fret: parseInt(txt, 10),
+            fret: isDigit(ch) ? parseInt(txt, 10) : 0,
             start: offset + Math.max(0, timeIndex[c]) * bpc,
             duration: 0,
             velocity: 100
           };
-          if (after && /[hpbrs\/\\~]/.test(after)) note.tech = after;
-          blockNotes.push(note);
+          if (!isDigit(ch)) note.tech = "x";
           c += txt.length;
+          var after = body.charAt(c);
+          if (after === "b" && note.tech !== "x") {
+            // 7b9 : bend de la case 7 jusqu'à la hauteur de la case 9 ; 7b9r7 : puis relâché
+            c++;
+            var target = /^\d{1,2}/.exec(body.substr(c));
+            note.tech = "b";
+            note.bend = target ? Math.max(1, parseInt(target[0], 10) - note.fret) : 2;
+            if (target) c += target[0].length;
+            if (body.charAt(c) === "r") {
+              note.release = true;
+              c++;
+              var back = /^\d{1,2}/.exec(body.substr(c));
+              if (back) c += back[0].length;
+            }
+          } else if (after && /[hps\/\\~]/.test(after) && note.tech !== "x") {
+            note.tech = after === "s" ? "/" : after;
+          }
+          blockNotes.push(note);
         } else {
           c++;
         }
@@ -257,6 +273,15 @@ function repeatChar(ch, n) {
   return s;
 }
 
+function techniqueSuffix(n) {
+  if (n.tech === "b") {
+    var bend = Math.round(n.bend || 2);
+    return "b" + (n.fret + bend) + (n.release ? "r" + n.fret : "");
+  }
+  if (n.tech === "h" || n.tech === "p" || n.tech === "/" || n.tech === "\\" || n.tech === "~") return n.tech;
+  return "";
+}
+
 function toAsciiTab(notes, tuning, opts) {
   opts = opts || {};
   var beatsPerBar = opts.beatsPerBar || 4;
@@ -275,9 +300,20 @@ function toAsciiTab(notes, tuning, opts) {
     var n = notes[i];
     if (n.string < 1 || n.string > tuning.length) continue;
     var col = Math.round(n.start * colsPerBeat);
-    var txt = String(n.fret);
+    var row = grid[n.string - 1];
+    var txt = n.tech === "x" ? "x" : String(n.fret);
     for (var k = 0; k < txt.length; k++) {
-      if (col + k < grid[n.string - 1].length) grid[n.string - 1][col + k] = txt.charAt(k);
+      if (col + k < row.length) row[col + k] = txt.charAt(k);
+    }
+    // Le suffixe de technique n'est écrit que sur des colonnes libres,
+    // pour ne pas décaler les notes suivantes.
+    var suffix = techniqueSuffix(n);
+    var free = true;
+    for (k = 0; k < suffix.length; k++) {
+      if (col + txt.length + k >= row.length || row[col + txt.length + k] !== "-") { free = false; break; }
+    }
+    if (free) {
+      for (k = 0; k < suffix.length; k++) row[col + txt.length + k] = suffix.charAt(k);
     }
   }
 
@@ -322,6 +358,21 @@ function xmlPitch(xml) {
   if (step === null || octave === null) return null;
   var alter = parseFloat(tagText(xml, "alter") || "0");
   return (parseInt(octave, 10) + 1) * 12 + PITCH_CLASS[step.toUpperCase()] + Math.round(alter);
+}
+
+function readXmlTechnique(inner, note) {
+  if (/<hammer-on\b[^>]*type="start"/.test(inner)) note.tech = "h";
+  else if (/<pull-off\b[^>]*type="start"/.test(inner)) note.tech = "p";
+  else if (/<(slide|glissando)\b[^>]*type="start"/.test(inner)) note.tech = "/";
+  var alter = tagText(inner, "bend-alter");
+  if (alter !== null) {
+    note.tech = "b";
+    note.bend = Math.abs(parseFloat(alter)) || 2;
+    if (/<release\b/.test(inner)) note.release = true;
+  }
+  if (/<wavy-line\b[^>]*type="start"|<vibrato\b/.test(inner) && !note.tech) note.tech = "~";
+  if (/palm[ -]?mute|P\.M\./i.test(inner)) note.tech = "pm";
+  if (/<notehead\b[^>]*>\s*x\s*</.test(inner)) note.tech = "x";
 }
 
 function parseMusicXML(xml) {
@@ -406,6 +457,7 @@ function parseMusicXML(xml) {
       note.string = parseInt(str, 10);
       note.fret = parseInt(fret, 10);
     }
+    readXmlTechnique(inner, note);
     notes.push(note);
    }
   }
@@ -429,6 +481,13 @@ function parseMusicXML(xml) {
 // ---------------------------------------------------------------------------
 // Placement automatique des doigtés (hauteur MIDI -> corde/case)
 // ---------------------------------------------------------------------------
+
+function copyTechnique(from, to) {
+  if (from.tech) to.tech = from.tech;
+  if (from.bend) to.bend = from.bend;
+  if (from.release) to.release = true;
+  return to;
+}
 
 function shapeCost(shape) {
   var fretted = [];
@@ -552,7 +611,7 @@ function assignFrets(pitchNotes, tuning, opts) {
           if (layers[i].notes[n].pitch === shape[k].p && !layers[i].notes[n]._used) { src = layers[i].notes[n]; break; }
         }
         src._used = true;
-        result.push({ string: shape[k].s + 1, fret: shape[k].f, start: src.start, duration: src.duration, velocity: src.velocity || 100 });
+        result.push(copyTechnique(src, { string: shape[k].s + 1, fret: shape[k].f, start: src.start, duration: src.duration, velocity: src.velocity || 100 }));
       }
       idx = best[i][idx].from;
     }
@@ -569,7 +628,7 @@ function completeFrets(notes, tuning, capo) {
   for (var i = 0; i < notes.length; i++) {
     var n = notes[i];
     if (n.string !== undefined && n.fret !== undefined && n.string >= 1 && n.string <= tuning.length) {
-      withFret.push({ string: n.string, fret: n.fret, start: n.start, duration: n.duration, velocity: n.velocity || 100 });
+      withFret.push(copyTechnique(n, { string: n.string, fret: n.fret, start: n.start, duration: n.duration, velocity: n.velocity || 100 }));
     } else {
       without.push(n);
     }
@@ -657,6 +716,148 @@ function editLengthen(notes, string, time, delta, minDuration) {
   return notes;
 }
 
+// ---------------------------------------------------------------------------
+// Techniques de jeu
+// ---------------------------------------------------------------------------
+
+// Ordre identique au menu "Technique" du device.
+var TECHNIQUES = [
+  { name: "Aucune" },
+  { name: "Hammer / Pull", tech: "h" },
+  { name: "Slide", tech: "/" },
+  { name: "Bend ½ ton", tech: "b", bend: 1 },
+  { name: "Bend 1 ton", tech: "b", bend: 2 },
+  { name: "Bend 1½ ton", tech: "b", bend: 3 },
+  { name: "Bend 1 ton relâché", tech: "b", bend: 2, release: true },
+  { name: "Vibrato", tech: "~" },
+  { name: "Palm mute", tech: "pm" },
+  { name: "Note morte", tech: "x" }
+];
+
+function techniqueLabel(n) {
+  if (n.tech === "b") {
+    var b = n.bend || 2;
+    var txt = b === 1 ? "½" : (b === 2 ? "1" : (b % 2 === 0 ? String(b / 2) : Math.floor(b / 2) + "½"));
+    return "b" + txt + (n.release ? "r" : "");
+  }
+  if (n.tech === "pm") return "PM";
+  if (n.tech === "x") return "";
+  return n.tech || "";
+}
+
+function editTechnique(notes, string, time, index) {
+  var i = noteIndexAt(notes, string, time);
+  var t = TECHNIQUES[index];
+  if (i < 0 || !t) return notes;
+  var n = notes[i];
+  delete n.tech;
+  delete n.bend;
+  delete n.release;
+  if (t.tech) n.tech = t.tech;
+  if (t.bend) n.bend = t.bend;
+  if (t.release) n.release = true;
+  return notes;
+}
+
+function nextNoteOnString(sorted, index) {
+  var n = sorted[index];
+  for (var j = index + 1; j < sorted.length; j++) {
+    if (sorted[j].string === n.string && sorted[j].start > n.start + EPS) return sorted[j];
+  }
+  return null;
+}
+
+// Notes MIDI à écrire dans le clip, techniques comprises :
+//   note morte  -> vélocité 35, très courte
+//   palm mute   -> vélocité x0.75, durée divisée par deux
+//   hammer/pull -> note tenue jusqu'à la suivante, suivante jouée plus doucement
+//   slide       -> notes de passage chromatiques jusqu'à la note suivante
+// Bend et vibrato ne changent pas les notes : le device les joue en pitch bend.
+function renderLiveNotes(notes, tuning, capo) {
+  var sorted = sortNotes(notes.slice());
+  var legato = [];
+  var out = [];
+  for (var i = 0; i < sorted.length; i++) {
+    var n = sorted[i];
+    if (n.string < 1 || n.string > tuning.length) continue;
+    var pitch = pitchOf(n.string, n.fret, tuning, capo);
+    if (pitch < 0 || pitch > 127) continue;
+    var vel = n.velocity || 100;
+    if (legato[i]) vel = Math.round(vel * 0.7);
+    var dur = n.duration;
+    var next = nextNoteOnString(sorted, i);
+    var nextIndex = next ? sorted.indexOf(next) : -1;
+
+    if (n.tech === "x") {
+      vel = 35;
+      dur = Math.min(dur, 0.125);
+    } else if (n.tech === "pm") {
+      vel = Math.round(vel * 0.75);
+      dur = Math.max(0.0625, Math.min(dur * 0.5, 0.5));
+    } else if ((n.tech === "h" || n.tech === "p") && next) {
+      dur = next.start - n.start;
+      legato[nextIndex] = true;
+    } else if ((n.tech === "/" || n.tech === "\\") && next) {
+      var gap = next.start - n.start;
+      var steps = Math.abs(next.fret - n.fret) - 1;
+      legato[nextIndex] = true;
+      if (steps > 0) {
+        var windowBeats = Math.min(gap * 0.5, 0.5);
+        dur = gap - windowBeats;
+        var dir = next.fret > n.fret ? 1 : -1;
+        var each = windowBeats / steps;
+        for (var k = 1; k <= steps; k++) {
+          out.push({ pitch: pitch + dir * k, start_time: n.start + dur + (k - 1) * each, duration: each, velocity: Math.round(vel * 0.5) });
+        }
+      } else {
+        dur = gap;
+      }
+    }
+    out.push({ pitch: pitch, start_time: n.start, duration: dur, velocity: vel });
+  }
+  out.sort(function (a, b) { return a.start_time - b.start_time || a.pitch - b.pitch; });
+  return out;
+}
+
+// Décalage de hauteur, en demi-tons, d'une note jouée depuis elapsed noires.
+function bendAt(n, elapsed, msPerBeat) {
+  var x = n.duration > 0 ? elapsed / n.duration : 1;
+  if (n.tech === "b") {
+    var amount = n.bend || 2;
+    if (!n.release) return x < 0.25 ? amount * x / 0.25 : amount;
+    if (x < 0.25) return amount * x / 0.25;
+    if (x < 0.5) return amount;
+    if (x < 0.75) return amount * (1 - (x - 0.5) / 0.25);
+    return 0;
+  }
+  if (n.tech === "~") {
+    if (x < 0.15) return 0;
+    var seconds = elapsed * msPerBeat / 1000;
+    return 0.3 * Math.sin(2 * Math.PI * 5.5 * seconds);
+  }
+  return 0;
+}
+
+function hasPitchBend(notes) {
+  for (var i = 0; i < notes.length; i++) if (notes[i].tech === "b" || notes[i].tech === "~") return true;
+  return false;
+}
+
+// Retrouve la note de tab qui correspond à une note MIDI jouée à la
+// position pos (en noires) du clip.
+function matchNote(notes, pitch, pos, tuning, capo) {
+  var best = null;
+  var bestDist = Infinity;
+  for (var i = 0; i < notes.length; i++) {
+    var n = notes[i];
+    if (pitchOf(n.string, n.fret, tuning, capo) !== pitch) continue;
+    if (pos < n.start - 0.1 || pos >= n.start + Math.max(n.duration, 0.1)) continue;
+    var d = Math.abs(pos - n.start);
+    if (d < bestDist) { bestDist = d; best = n; }
+  }
+  return best;
+}
+
 var api = {
   TUNINGS: TUNINGS,
   MAX_FRET: MAX_FRET,
@@ -678,7 +879,14 @@ var api = {
   editAdd: editAdd,
   editRemove: editRemove,
   editSetFret: editSetFret,
-  editLengthen: editLengthen
+  editLengthen: editLengthen,
+  TECHNIQUES: TECHNIQUES,
+  techniqueLabel: techniqueLabel,
+  editTechnique: editTechnique,
+  renderLiveNotes: renderLiveNotes,
+  bendAt: bendAt,
+  hasPitchBend: hasPitchBend,
+  matchNote: matchNote
 };
 
 for (var key in api) {

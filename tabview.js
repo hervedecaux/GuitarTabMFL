@@ -5,9 +5,12 @@
 //   clic + glisser vertical      -> change la case de la note (haut = plus aigu)
 //   double-clic ou Alt+clic      -> supprime la note
 //   Maj+clic / Cmd+clic          -> allonge / raccourcit la note d'une double croche
+//   clic sur une note            -> la sélectionne (contour blanc) ; le menu
+//                                   "Technique" s'applique à la note sélectionnée
 //
-// Messages reçus : state <json>, fret <n>, viewbar <n>, zoom <pixels par double croche>
-// Messages envoyés : edit_add / edit_remove / edit_fret / edit_len (vers tablive.js)
+// Messages reçus : state <json>, fret <n>, viewbar <n>, zoom <pixels par double croche>,
+//                  tech <index>
+// Messages envoyés : edit_add / edit_remove / edit_fret / edit_len / edit_tech (vers tablive.js)
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
@@ -21,6 +24,7 @@ var firstBar = 0;
 var stepWidth = 10;
 var currentFret = 0;
 var drag = null;
+var selected = null;      // { s: corde, t: temps de départ }
 
 var LEFT = 22;
 var TOP = 16;
@@ -98,6 +102,22 @@ function viewbar(n) {
   mgraphics.redraw();
 }
 
+function tech(index) {
+  if (!selected) return;
+  outlet(0, "edit_tech", selected.s, selected.t, index | 0);
+}
+
+function techniqueLabel(n) {
+  if (n.tech === "b") {
+    var b = n.bend || 2;
+    var txt = b === 1 ? "½" : (b === 2 ? "1" : (b % 2 === 0 ? String(b / 2) : Math.floor(b / 2) + "½"));
+    return "b" + txt + (n.release ? "r" : "");
+  }
+  if (n.tech === "pm") return "PM";
+  if (n.tech === "x") return "";
+  return n.tech || "";
+}
+
 function zoom(px) {
   stepWidth = Math.max(6, Math.min(30, px));
   mgraphics.redraw();
@@ -164,16 +184,30 @@ function paint() {
     g.set_source_rgba(COLORS.sustain);
     g.rectangle(x0, ny - 2, Math.max(0, x1 - x0), 4);
     g.fill();
-    var label = String(n.fret);
+    var label = n.tech === "x" ? "x" : String(n.fret);
+    g.set_font_size(10);
     var tw = g.text_measure(label)[0];
     var bw = Math.max(stepWidth, tw + 4);
     if (x0 < LEFT) continue;
     g.set_source_rgba(COLORS.note);
     g.rectangle_rounded(x0, ny - 6.5, bw, 13, 4, 4);
     g.fill();
+    if (selected && selected.s === n.string && Math.abs(selected.t - n.start) < 1e-6) {
+      g.set_source_rgba(1, 1, 1, 1);
+      g.set_line_width(1.5);
+      g.rectangle_rounded(x0 - 1, ny - 7.5, bw + 2, 15, 4, 4);
+      g.stroke();
+    }
     g.set_source_rgba(COLORS.noteText);
     g.move_to(x0 + (bw - tw) / 2, ny + 3.5);
     g.show_text(label);
+    var tl = techniqueLabel(n);
+    if (tl) {
+      g.set_source_rgba(COLORS.label);
+      g.set_font_size(8);
+      g.move_to(x0 + bw + 1, ny - 3);
+      g.show_text(tl);
+    }
   }
 
   // Indication de défilement
@@ -203,9 +237,12 @@ function onclick(x, y, button, cmd, shift, capslock, option, ctrl) {
     return;
   }
   if (n) {
+    selected = { s: n.string, t: n.start };
+    mgraphics.redraw();
     drag = { s: n.string, t: n.start, y0: y, fret0: n.fret, last: n.fret };
     return;
   }
+  selected = { s: hit.s, t: hit.t };
   outlet(0, "edit_add", hit.s, hit.t, currentFret);
   drag = { s: hit.s, t: hit.t, y0: y, fret0: currentFret, last: currentFret };
 }
@@ -216,6 +253,7 @@ function ondblclick(x, y) {
   if (!hit) return;
   var n = noteAt(hit.s, hit.t);
   if (n) outlet(0, "edit_remove", n.string, n.start);
+  selected = null;
   drag = null;
 }
 ondblclick.local = 1;

@@ -34,9 +34,11 @@ function File(p, mode) {
   this.writestring = s => { this._w += s; };
   this.close = () => { if (mode === "write") fs.writeFileSync(this._p, this._w); };
 }
+let lastTask = null;
+function Task(fn) { this.fn = fn; this.interval = 0; this.repeat = () => { lastTask = this; }; this.cancel = () => { this.cancelled = true; }; }
 function Dict() { this.name = "u123"; this.parse = s => { this.data = JSON.parse(s); }; }
 const ctx = {
-  Dict, outlet: (i, ...a) => out.push([i, ...a]), post: () => {}, LiveAPI, File, JSON, Math,
+  Dict, Task, inlet: 0, outlet: (i, ...a) => out.push([i, ...a]), post: () => {}, LiveAPI, File, JSON, Math,
   require: n => require(path.join(__dirname, "..", n + ".js"))
 };
 vm.createContext(ctx);
@@ -91,3 +93,40 @@ ctx.clear();
 ctx.writeclip();
 assert.ok(/vide/.test(lastStatus()));
 console.log("ok   tablature vide signalée : " + lastStatus());
+
+// Techniques : rendu dans le clip et pitch bend en direct
+ctx.LiveAPI = origLive;
+ctx.edit_add(3, 0, 7);
+ctx.edit_len(3, 0, 0.75);                 // la note dure une noire
+ctx.edit_tech(3, 0, 4);                   // Bend 1 ton
+ctx.edit_add(3, 1, 5);
+ctx.edit_tech(3, 1, 2);                   // Slide vers la note suivante
+ctx.edit_add(3, 2, 8);
+assert.deepStrictEqual(lastState().notes.map(n => n.tech || "-"), ["b", "/", "-"]);
+liveCalls.length = 0;
+ctx.writeclip();
+const written = liveCalls.find(c => c[1] === "add_new_notes")[2].notes.map(n => n.pitch);
+assert.deepStrictEqual(written, [62, 60, 61, 62, 63]);   // case 7, case 5 + passages 6 et 7, case 8
+console.log("ok   techniques rendues dans le clip : " + written.join(","));
+
+fakeLive["live_set tracks 1"] = { id: "20", path: '"live_set tracks 1"', props: { playing_slot_index: [2] } };
+fakeLive["live_set tracks 1 clip_slots 2 clip"].props.playing_position = [0.01];
+fakeLive["live_set"] = { id: "1", path: '"live_set"', props: { tempo: [120] } };
+out.length = 0;
+ctx.inlet = 1;
+[0x90, 62, 100].forEach(b => ctx.msg_int(b));
+ctx.inlet = 0;
+assert.ok(lastTask && ctx.active, "un bend doit démarrer");
+ctx.active.t0 -= 0.5 * 500;               // une demi-noire plus tard (120 bpm)
+lastTask.fn();
+let bytes = out.filter(o => o[0] === 3).map(o => o[1]);
+let value = bytes[bytes.length - 2] + (bytes[bytes.length - 1] << 7);
+assert.strictEqual(bytes[bytes.length - 3], 0xE0);
+assert.strictEqual(value, 16383);         // 2 demi-tons sur une plage de 2 : bend maximal
+ctx.active.t0 -= 1000;                    // fin de la note
+lastTask.fn();
+bytes = out.filter(o => o[0] === 3).map(o => o[1]);
+value = bytes[bytes.length - 2] + (bytes[bytes.length - 1] << 7);
+assert.strictEqual(value, 8192);          // retour au centre
+assert.strictEqual(ctx.active, null);
+console.log("ok   pitch bend joué en direct puis remis au centre");

@@ -2,20 +2,26 @@
 // Détient l'état de la tablature, fait le lien avec Live (clips MIDI) et les
 // fichiers, et envoie l'état à l'éditeur graphique (tabview.js).
 //
+// Entrées :
+//   0 <- messages du patch et de l'éditeur
+//   1 <- octets MIDI bruts venant de [midiin] (pour déclencher bends et vibratos)
+//
 // Sorties :
 //   0 -> éditeur  : "state <json>"
 //   1 -> statut   : "set <texte>"
 //   2 -> menu d'accordage : "set <index>"
+//   3 -> [midiout] : octets MIDI de pitch bend
 //
 // Messages reçus (depuis le patch ou l'éditeur) :
 //   init, tuning <index>, capo <n>, bars <n>, clear,
 //   loadfile <chemin>, savefile <chemin>, writeclip, readclip,
 //   edit_add <corde> <temps> <case>, edit_remove <corde> <temps>,
-//   edit_fret <corde> <temps> <case>, edit_len <corde> <temps> <delta>
+//   edit_fret <corde> <temps> <case>, edit_len <corde> <temps> <delta>,
+//   edit_tech <corde> <temps> <index de technique>, bendrange <demi-tons>
 
 autowatch = 1;
-inlets = 1;
-outlets = 3;
+inlets = 2;
+outlets = 4;
 
 var core = require("tabcore");
 
@@ -26,6 +32,7 @@ var tuningPitches = core.TUNINGS[0].pitches.slice();
 var capoValue = 0;
 var barCount = 4;
 var notes = [];
+var bendRange = 2;        // plage de pitch bend de l'instrument, en demi-tons
 
 function status(msg) {
   outlet(1, "set", msg);
@@ -104,6 +111,18 @@ function edit_remove(string, time) {
 function edit_fret(string, time, fret) {
   core.editSetFret(notes, string, time, fret);
   send();
+}
+
+function edit_tech(string, time, index) {
+  core.editTechnique(notes, string, time, index);
+  send();
+  var t = core.TECHNIQUES[index];
+  if (t) status("Technique : " + t.name);
+}
+
+function bendrange(n) {
+  bendRange = Math.max(1, Math.min(48, n | 0));
+  status("Plage de pitch bend : " + bendRange + " demi-tons (règle la même valeur sur l'instrument)");
 }
 
 function edit_len(string, time, delta) {
@@ -293,7 +312,7 @@ function writeclip() {
   if (parseInt(clip.get("is_midi_clip"), 10) !== 1) { status("Le clip ciblé n'est pas un clip MIDI"); return; }
   var length = parseFloat(clip.get("length"));
   var span = Math.max(length, barCount * BEATS_PER_BAR, core.notesEnd(notes)) + 64;
-  var liveNotes = core.toLiveNotes(notes, tuningPitches, capoValue);
+  var liveNotes = core.renderLiveNotes(notes, tuningPitches, capoValue);
   try {
     clip.call("remove_notes_extended", 0, 128, 0, span);
   } catch (e) {
@@ -328,4 +347,118 @@ function readclip() {
   var msg = notes.length + " notes lues depuis \"" + clip.get("name") + "\"";
   if (r.unplayable.length) msg += ", " + r.unplayable.length + " injouables avec cet accordage";
   status(msg);
+}
+
+// --- Bends et vibratos joués en direct ----------------------------------------
+// Les notes du clip passent par le device. Quand l'une d'elles correspond à une
+// note de la tab marquée bend ou vibrato, on envoie une courbe de pitch bend
+// vers l'instrument pendant sa durée. Le pitch bend agit sur tout le canal MIDI :
+// dans un accord, toutes les notes sont affectées.
+
+var midiStatus = 0;
+var midiData = [];
+var active = null;
+var bendTask = null;
+var lastBendValue = 8192;
+
+function msg_int(b) {
+  if (inlet !== 1) return;
+  if (b >= 128) {
+    midiStatus = b;
+    midiData = [];
+    return;
+  }
+  midiData.push(b);
+  var type = midiStatus & 0xF0;
+  if (type === 0x90 || type === 0x80) {
+    if (midiData.length < 2) return;
+    var pitch = midiData[0];
+    var vel = midiData[1];
+    midiData = [];
+    if (type === 0x90 && vel > 0) onNoteOn(pitch, midiStatus & 0x0F);
+  } else if (midiData.length >= 2 || type === 0xC0 || type === 0xD0) {
+    midiData = [];
+  }
+}
+
+function list() {
+  if (inlet !== 1) return;
+  for (var i = 0; i < arguments.length; i++) msg_int(arguments[i]);
+}
+
+function sendBend(semitones, channel) {
+  var v = Math.round(8192 + semitones / bendRange * 8191);
+  v = Math.max(0, Math.min(16383, v));
+  if (v === lastBendValue) return;
+  lastBendValue = v;
+  outlet(3, 0xE0 + channel);
+  outlet(3, v & 127);
+  outlet(3, (v >> 7) & 127);
+}
+
+function stopBend() {
+  if (bendTask) bendTask.cancel();
+  bendTask = null;
+  if (active) sendBend(0, active.channel);
+  active = null;
+}
+
+function tickBend() {
+  if (!active) return;
+  var elapsed = (Date.now() - active.t0) / active.msPerBeat;
+  if (elapsed >= active.note.duration) { stopBend(); return; }
+  sendBend(core.bendAt(active.note, elapsed, active.msPerBeat), active.channel);
+}
+
+// Position de lecture (en noires) dans le clip qui joue sur cette piste.
+function playingPosition() {
+  var track = trackPath();
+  if (!track) return null;
+  var tr = new LiveAPI(track);
+  var slot = parseInt(tr.get("playing_slot_index"), 10);
+  if (slot >= 0) {
+    var clip = new LiveAPI(track + " clip_slots " + slot + " clip");
+    if (isValid(clip)) return parseFloat(clip.get("playing_position"));
+  }
+  var songTime = parseFloat(new LiveAPI("live_set").get("current_song_time"));
+  var ids = tr.get("arrangement_clips") || [];
+  for (var i = 0; i + 1 < ids.length; i += 2) {
+    if (ids[i] !== "id") continue;
+    var c = new LiveAPI("id " + ids[i + 1]);
+    var startTime = parseFloat(c.get("start_time"));
+    var endTime = parseFloat(c.get("end_time"));
+    if (songTime < startTime - 0.01 || songTime >= endTime) continue;
+    var pos = parseFloat(c.get("start_marker")) + (songTime - startTime);
+    var loopStart = parseFloat(c.get("loop_start"));
+    var loopEnd = parseFloat(c.get("loop_end"));
+    if (parseInt(c.get("looping"), 10) === 1 && loopEnd > loopStart && pos >= loopEnd) {
+      pos = loopStart + ((pos - loopStart) % (loopEnd - loopStart));
+    }
+    return pos;
+  }
+  return null;
+}
+
+function onNoteOn(pitch, channel) {
+  if (!core.hasPitchBend(notes)) return;
+  var pos;
+  try {
+    pos = playingPosition();
+  } catch (e) {
+    return;
+  }
+  if (pos === null || isNaN(pos)) return;
+  var n = core.matchNote(notes, pitch, pos, tuningPitches, capoValue);
+  if (!n) return;
+  if (n.tech !== "b" && n.tech !== "~") {
+    if (active) stopBend();
+    return;
+  }
+  stopBend();
+  var tempo = parseFloat(new LiveAPI("live_set").get("tempo")) || 120;
+  var msPerBeat = 60000 / tempo;
+  active = { note: n, channel: channel, msPerBeat: msPerBeat, t0: Date.now() - Math.max(0, pos - n.start) * msPerBeat };
+  bendTask = new Task(tickBend, this);
+  bendTask.interval = 10;
+  bendTask.repeat();
 }

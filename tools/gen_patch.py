@@ -7,6 +7,8 @@ une fois dans Max, tu peux aussi le modifier visuellement et l'enregistrer.
 import json
 import sys
 
+TECHNIQUES = ["Aucune", "Hammer / Pull", "Slide", "Bend ½ ton", "Bend 1 ton", "Bend 1½ ton",
+              "Bend 1 ton relâché", "Vibrato", "Palm mute", "Note morte"]
 TUNINGS = ["Standard", "Drop D", "Demi-ton bas", "Un ton bas", "Drop C", "DADGAD",
            "Open G", "Open D", "Open E", "7 cordes", "Basse 4"]
 boxes, lines = [], []
@@ -53,7 +55,7 @@ def numbox(id, name, lo, hi, init, rect, pres):
 # Moteur
 obj("thisdev", "live.thisdevice", 1, 3, ["bang", "bang", ""], [20, 20, 90, 22])
 msg("m_init", "init", [20, 50, 34, 22])
-obj("js", "js tablive.js", 1, 3, ["", "", ""], [20, 330, 180, 22])
+obj("js", "js tablive.js", 2, 4, ["", "", "", ""], [20, 330, 180, 22])
 link("thisdev", 0, "m_init", 0)
 link("m_init", 0, "js", 0)
 
@@ -128,10 +130,32 @@ for i, (id, label, pres, action) in enumerate(buttons):
         link("t_" + id, 0, "m_" + action, 0)
         link("m_" + action, 0, "js", 0)
 
-# MIDI : le jeu en direct passe jusqu'à l'instrument
+# Technique de la note sélectionnée
+box("technique", maxclass="live.menu", numinlets=1, numoutlets=3, outlettype=["", "", "float"],
+    parameter_enable=1, patching_rect=[640, 20, 110, 15],
+    presentation=1, presentation_rect=[764, 20, 110, 15], varname="Technique",
+    saved_attribute_attributes={"valueof": {
+        "parameter_longname": "Technique", "parameter_shortname": "Technique",
+        "parameter_type": 2, "parameter_enum": TECHNIQUES, "parameter_mmax": len(TECHNIQUES) - 1,
+        "parameter_initial_enable": 1, "parameter_initial": [0]}})
+obj("p_tech", "prepend tech", 1, 1, [""], [640, 50, 80, 22])
+link("technique", 0, "p_tech", 0)
+link("p_tech", 0, "view", 0)
+comment("c_tech", "Technique", [640, 0, 160, 18], [764, 2, 110, 18])
+
+numbox("bendrange", "Plage bend", 1, 48, 2, [760, 20, 44, 15], [826, 42, 44, 15])
+obj("p_bendrange", "prepend bendrange", 1, 1, [""], [760, 50, 110, 22])
+link("bendrange", 0, "p_bendrange", 0)
+link("p_bendrange", 0, "js", 0)
+comment("c_bendrange", "Plage bend", [810, 20, 170, 18], [764, 40, 60, 18])
+comment("c_bendhint", "en demi-tons, même valeur que sur l'instrument", [810, 40, 170, 18], [764, 60, 112, 40])
+
+# MIDI : le jeu passe jusqu'à l'instrument ; le device y ajoute le pitch bend
 obj("midiin", "midiin", 1, 1, ["int"], [700, 300, 46, 22])
-obj("midiout", "midiout", 1, 0, [], [700, 340, 52, 22])
+obj("midiout", "midiout", 1, 0, [], [700, 380, 52, 22])
 link("midiin", 0, "midiout", 0)
+link("midiin", 0, "js", 1)
+link("js", 3, "midiout", 0)
 
 patcher = {"patcher": {
     "fileversion": 1,
@@ -144,7 +168,7 @@ patcher = {"patcher": {
     "default_fontname": "Arial",
     "gridonopen": 1,
     "gridsize": [8.0, 8.0],
-    "devicewidth": 762.0,
+    "devicewidth": 880.0,
     "description": "Éditeur de tablature guitare : import/export, lecture/écriture des clips MIDI",
     "boxes": boxes,
     "lines": lines,

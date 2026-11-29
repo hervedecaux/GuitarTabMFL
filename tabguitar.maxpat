@@ -24,7 +24,7 @@
    8.0,
    8.0
   ],
-  "devicewidth": 762.0,
+  "devicewidth": 880.0,
   "description": "Éditeur de tablature guitare : import/export, lecture/écriture des clips MIDI",
   "boxes": [
    {
@@ -70,9 +70,10 @@
      "id": "js",
      "maxclass": "newobj",
      "text": "js tablive.js",
-     "numinlets": 1,
-     "numoutlets": 3,
+     "numinlets": 2,
+     "numoutlets": 4,
      "outlettype": [
+      "",
       "",
       "",
       ""
@@ -917,6 +918,201 @@
    },
    {
     "box": {
+     "id": "technique",
+     "maxclass": "live.menu",
+     "numinlets": 1,
+     "numoutlets": 3,
+     "outlettype": [
+      "",
+      "",
+      "float"
+     ],
+     "parameter_enable": 1,
+     "patching_rect": [
+      640,
+      20,
+      110,
+      15
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      20,
+      110,
+      15
+     ],
+     "varname": "Technique",
+     "saved_attribute_attributes": {
+      "valueof": {
+       "parameter_longname": "Technique",
+       "parameter_shortname": "Technique",
+       "parameter_type": 2,
+       "parameter_enum": [
+        "Aucune",
+        "Hammer / Pull",
+        "Slide",
+        "Bend ½ ton",
+        "Bend 1 ton",
+        "Bend 1½ ton",
+        "Bend 1 ton relâché",
+        "Vibrato",
+        "Palm mute",
+        "Note morte"
+       ],
+       "parameter_mmax": 9,
+       "parameter_initial_enable": 1,
+       "parameter_initial": [
+        0
+       ]
+      }
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "p_tech",
+     "maxclass": "newobj",
+     "text": "prepend tech",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      640,
+      50,
+      80,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_tech",
+     "maxclass": "comment",
+     "text": "Technique",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      640,
+      0,
+      160,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      2,
+      110,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "bendrange",
+     "maxclass": "live.numbox",
+     "numinlets": 1,
+     "numoutlets": 2,
+     "outlettype": [
+      "",
+      "float"
+     ],
+     "parameter_enable": 1,
+     "patching_rect": [
+      760,
+      20,
+      44,
+      15
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      826,
+      42,
+      44,
+      15
+     ],
+     "varname": "Plage bend",
+     "saved_attribute_attributes": {
+      "valueof": {
+       "parameter_longname": "Plage bend",
+       "parameter_shortname": "Plage bend",
+       "parameter_type": 1,
+       "parameter_unitstyle": 0,
+       "parameter_mmin": 1,
+       "parameter_mmax": 48,
+       "parameter_initial_enable": 1,
+       "parameter_initial": [
+        2
+       ]
+      }
+     }
+    }
+   },
+   {
+    "box": {
+     "id": "p_bendrange",
+     "maxclass": "newobj",
+     "text": "prepend bendrange",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "patching_rect": [
+      760,
+      50,
+      110,
+      22
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_bendrange",
+     "maxclass": "comment",
+     "text": "Plage bend",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      810,
+      20,
+      170,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      40,
+      60,
+      18
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "c_bendhint",
+     "maxclass": "comment",
+     "text": "en demi-tons, même valeur que sur l'instrument",
+     "numinlets": 1,
+     "numoutlets": 0,
+     "patching_rect": [
+      810,
+      40,
+      170,
+      18
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      764,
+      60,
+      112,
+      40
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "midiin",
      "maxclass": "newobj",
      "text": "midiin",
@@ -943,7 +1139,7 @@
      "outlettype": [],
      "patching_rect": [
       700,
-      340,
+      380,
       52,
       22
      ]
@@ -1362,8 +1558,80 @@
    {
     "patchline": {
      "source": [
+      "technique",
+      0
+     ],
+     "destination": [
+      "p_tech",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "p_tech",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "bendrange",
+      0
+     ],
+     "destination": [
+      "p_bendrange",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "p_bendrange",
+      0
+     ],
+     "destination": [
+      "js",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
       "midiin",
       0
+     ],
+     "destination": [
+      "midiout",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "midiin",
+      0
+     ],
+     "destination": [
+      "js",
+      1
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "js",
+      3
      ],
      "destination": [
       "midiout",

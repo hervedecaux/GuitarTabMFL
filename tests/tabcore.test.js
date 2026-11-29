@@ -148,4 +148,91 @@ test("édition : ajout, remplacement, coupure, suppression, allongement", () => 
   assert.deepStrictEqual(n.map(x => x.fret), [24]);
 });
 
+test("techniques ASCII : bend, bend relâché, slide, vibrato, note morte", () => {
+  const tab = [
+    "e|------------------------|",
+    "B|------------------------|",
+    "G|--7b9---7b9r7---5/7--5~-|",
+    "D|------------------------|",
+    "A|------------------------|",
+    "E|x-----------------------|"
+  ].join("\n");
+  const r = core.parseAsciiTab(tab);
+  const g = r.notes.filter(n => n.string === 3);
+  assert.deepStrictEqual(g.map(n => n.fret), [7, 7, 5, 7, 5]);
+  assert.deepStrictEqual([g[0].tech, g[0].bend, !!g[0].release], ["b", 2, false]);
+  assert.deepStrictEqual([g[1].tech, g[1].bend, g[1].release], ["b", 2, true]);
+  assert.strictEqual(g[2].tech, "/");
+  assert.strictEqual(g[4].tech, "~");
+  assert.strictEqual(r.notes.find(n => n.string === 6).tech, "x");
+});
+
+test("aller-retour ASCII avec techniques", () => {
+  const notes = [
+    { string: 3, fret: 7, start: 0, duration: 1, velocity: 100, tech: "b", bend: 2, release: true },
+    { string: 3, fret: 5, start: 1, duration: 0.5, velocity: 100, tech: "h" },
+    { string: 3, fret: 7, start: 1.5, duration: 0.5, velocity: 100, tech: "~" },
+    { string: 6, fret: 0, start: 2, duration: 0.25, velocity: 100, tech: "x" }
+  ];
+  const back = core.parseAsciiTab(core.toAsciiTab(notes, STD)).notes;
+  const pick = n => [n.string, n.fret, n.start, n.tech, n.bend || 0, !!n.release];
+  assert.deepStrictEqual(back.map(pick), notes.map(pick));
+});
+
+test("techniques MusicXML", () => {
+  const xml = `<score-partwise><part id="P1"><measure><attributes><divisions>1</divisions></attributes>
+<note><pitch><step>A</step><octave>3</octave></pitch><duration>1</duration><notations><technical><string>3</string><fret>2</fret><hammer-on type="start">H</hammer-on></technical></notations></note>
+<note><pitch><step>B</step><octave>3</octave></pitch><duration>1</duration><notations><technical><string>3</string><fret>4</fret><bend><bend-alter>1</bend-alter><release/></bend></technical></notations></note>
+<note><pitch><step>E</step><octave>2</octave></pitch><notehead>x</notehead><duration>1</duration></note>
+</measure></part></score-partwise>`;
+  const done = core.completeFrets(core.parseMusicXML(xml).notes, STD, 0).notes;
+  assert.deepStrictEqual(done.map(n => n.tech), ["h", "b", "x"]);
+  assert.strictEqual(done[1].bend, 1);
+  assert.strictEqual(done[1].release, true);
+});
+
+test("rendu MIDI : slide, hammer, palm mute, note morte", () => {
+  const notes = [
+    { string: 3, fret: 5, start: 0, duration: 1, velocity: 100, tech: "/" },
+    { string: 3, fret: 8, start: 1, duration: 1, velocity: 100, tech: "h" },
+    { string: 3, fret: 10, start: 2, duration: 1, velocity: 100 },
+    { string: 6, fret: 0, start: 0, duration: 1, velocity: 100, tech: "pm" },
+    { string: 6, fret: 0, start: 1, duration: 1, velocity: 100, tech: "x" }
+  ];
+  const live = core.renderLiveNotes(notes, STD, 0);
+  const g = live.filter(n => n.pitch >= 60 && n.pitch <= 65);
+  // 60 (case 5) + passages 61, 62 + 63 (case 8) + 65 (case 10)
+  assert.deepStrictEqual(g.map(n => n.pitch), [60, 61, 62, 63, 65]);
+  assert.strictEqual(g[0].duration, 0.5);
+  assert.strictEqual(g[1].start_time, 0.5);
+  assert.strictEqual(g[3].duration, 1);       // hammer : tenue jusqu'à la suivante
+  assert.strictEqual(g[3].velocity, 70);      // arrivée du slide jouée legato
+  assert.strictEqual(g[4].velocity, 70);      // note après le hammer jouée legato
+  const low = live.filter(n => n.pitch === 40);
+  assert.deepStrictEqual(low.map(n => [n.velocity, n.duration]), [[75, 0.5], [35, 0.125]]);
+});
+
+test("courbe de bend et vibrato, correspondance note jouée -> tab", () => {
+  const b = { string: 3, fret: 7, start: 4, duration: 2, tech: "b", bend: 2, release: true };
+  assert.strictEqual(core.bendAt(b, 0, 500), 0);
+  assert.strictEqual(core.bendAt(b, 0.25, 500), 1);
+  assert.strictEqual(core.bendAt(b, 0.75, 500), 2);
+  assert.strictEqual(core.bendAt(b, 1.75, 500), 0);
+  const v = { duration: 2, tech: "~" };
+  assert.ok(Math.abs(core.bendAt(v, 1, 500)) <= 0.3);
+  const notes = [b, { string: 3, fret: 7, start: 0, duration: 1 }];
+  assert.strictEqual(core.matchNote(notes, 62, 4.01, STD, 0), b);
+  assert.strictEqual(core.matchNote(notes, 62, 3, STD, 0), null);
+  assert.ok(core.hasPitchBend(notes));
+});
+
+test("édition de la technique d'une note", () => {
+  const n = [{ string: 2, fret: 3, start: 0, duration: 1 }];
+  core.editTechnique(n, 2, 0, 6);
+  assert.deepStrictEqual([n[0].tech, n[0].bend, n[0].release], ["b", 2, true]);
+  assert.strictEqual(core.techniqueLabel(n[0]), "b1r");
+  core.editTechnique(n, 2, 0, 0);
+  assert.strictEqual(n[0].tech, undefined);
+});
+
 console.log("\n" + passed + " tests réussis");
