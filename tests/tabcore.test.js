@@ -1,0 +1,151 @@
+// Tests du moteur de tablature : node tests/tabcore.test.js
+const assert = require("assert");
+const core = require("../tabcore.js");
+
+const STD = core.TUNINGS[0].pitches;
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log("ok   " + name); }
+  catch (e) { console.log("FAIL " + name + "\n     " + e.message); process.exitCode = 1; }
+}
+
+test("hauteur d'une corde/case", () => {
+  assert.strictEqual(core.pitchOf(6, 0, STD, 0), 40);   // Mi grave
+  assert.strictEqual(core.pitchOf(1, 5, STD, 2), 71);   // corde 1, case 5, capo 2 -> Si
+});
+
+test("étiquettes de cordes", () => {
+  assert.deepStrictEqual(core.stringLabels(STD), ["e", "B", "G", "D", "A", "E"]);
+});
+
+test("import ASCII d'une tab trouvée sur internet (1 colonne = 1/8 de noire par défaut)", () => {
+  const tab = [
+    "Intro",
+    "e|-----0-----|-------0---|",
+    "B|---1---1---|-----3---3-|",
+    "G|-0-------0-|---0-------|",
+    "D|-----------|-----------|",
+    "A|3----------|-----------|",
+    "E|-----------|3----------|"
+  ].join("\n");
+  const r = core.parseAsciiTab(tab);
+  assert.deepStrictEqual(r.tuning, STD);
+  assert.strictEqual(r.notes.length, 11);
+  const first = r.notes[0];
+  assert.deepStrictEqual([first.string, first.fret, first.start], [5, 3, 0]);
+  // la barre de mesure ne compte pas dans le temps : 11 colonnes par mesure
+  const secondBar = r.notes.find(n => n.string === 6);
+  assert.strictEqual(secondBar.start, 11 * 0.125);
+});
+
+test("import ASCII : cases à 2 chiffres, techniques, Drop D déduit des étiquettes", () => {
+  const tab = [
+    "e|----------------|",
+    "B|----------------|",
+    "G|----------------|",
+    "D|--12h14-12------|",
+    "A|----------------|",
+    "D|0---------------|"
+  ].join("\n");
+  const r = core.parseAsciiTab(tab);
+  assert.deepStrictEqual(r.tuning, core.TUNINGS[1].pitches);
+  const d = r.notes.filter(n => n.string === 4);
+  assert.deepStrictEqual(d.map(n => n.fret), [12, 14, 12]);
+  assert.strictEqual(d[0].tech, "h");
+});
+
+test("aller-retour export ASCII -> import ASCII", () => {
+  const notes = [
+    { string: 6, fret: 0, start: 0, duration: 1, velocity: 100 },
+    { string: 3, fret: 12, start: 0.25, duration: 0.25, velocity: 100 },
+    { string: 2, fret: 10, start: 0.5, duration: 0.5, velocity: 100 },
+    { string: 1, fret: 3, start: 4.75, duration: 0.25, velocity: 100 }
+  ];
+  const txt = core.toAsciiTab(notes, STD, { length: 8 });
+  const back = core.parseAsciiTab(txt).notes;
+  assert.deepStrictEqual(back.map(n => [n.string, n.fret, n.start]), notes.map(n => [n.string, n.fret, n.start]));
+});
+
+test("doigté automatique : accord de Do ouvert", () => {
+  const pitches = [48, 52, 55, 60, 64];
+  const r = core.assignFrets(pitches.map(p => ({ pitch: p, start: 0, duration: 1 })), STD);
+  const shape = r.notes.map(n => n.string + ":" + n.fret).sort();
+  assert.deepStrictEqual(shape, ["1:0", "2:1", "3:0", "4:2", "5:3"]);
+});
+
+test("doigté automatique : une gamme reste dans une position", () => {
+  // La mineur pentatonique en 5e position
+  const pitches = [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72];
+  const r = core.assignFrets(pitches.map((p, i) => ({ pitch: p, start: i * 0.5, duration: 0.5 })), STD);
+  const frets = r.notes.map(n => n.fret);
+  for (let i = 1; i < frets.length; i++) {
+    assert.ok(Math.abs(frets[i] - frets[i - 1]) <= 5, "saut trop grand : " + frets.join(","));
+  }
+  assert.strictEqual(r.unplayable.length, 0);
+});
+
+test("doigté : note trop grave signalée injouable", () => {
+  const r = core.assignFrets([{ pitch: 30, start: 0, duration: 1 }], STD);
+  assert.strictEqual(r.notes.length, 0);
+  assert.strictEqual(r.unplayable.length, 1);
+});
+
+test("import MusicXML avec tablature, accord, liaison et doublon de portée", () => {
+  const xml = `<?xml version="1.0"?>
+<score-partwise><part-list><score-part id="P1"><part-name>Guitar</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>2</divisions>
+<staff-details><staff-lines>6</staff-lines>
+<staff-tuning line="1"><tuning-step>D</tuning-step><tuning-octave>2</tuning-octave></staff-tuning>
+<staff-tuning line="2"><tuning-step>A</tuning-step><tuning-octave>2</tuning-octave></staff-tuning>
+<staff-tuning line="3"><tuning-step>D</tuning-step><tuning-octave>3</tuning-octave></staff-tuning>
+<staff-tuning line="4"><tuning-step>G</tuning-step><tuning-octave>3</tuning-octave></staff-tuning>
+<staff-tuning line="5"><tuning-step>B</tuning-step><tuning-octave>3</tuning-octave></staff-tuning>
+<staff-tuning line="6"><tuning-step>E</tuning-step><tuning-octave>4</tuning-octave></staff-tuning>
+</staff-details></attributes>
+<note><pitch><step>D</step><octave>2</octave></pitch><duration>2</duration><notations><technical><string>6</string><fret>0</fret></technical></notations></note>
+<note><chord/><pitch><step>A</step><octave>3</octave></pitch><duration>2</duration><notations><technical><string>3</string><fret>2</fret></technical></notations></note>
+<note><rest/><duration>2</duration></note>
+<note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>4</duration><tie type="start"/><notations><technical><string>1</string><fret>2</fret></technical></notations></note>
+<backup><duration>8</duration></backup>
+<note><pitch><step>D</step><octave>2</octave></pitch><duration>2</duration></note>
+</measure>
+<measure number="2">
+<note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><tie type="stop"/></note>
+<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration></note>
+</measure></part></score-partwise>`;
+  const r = core.parseMusicXML(xml);
+  assert.deepStrictEqual(r.tuning, core.TUNINGS[1].pitches);
+  assert.strictEqual(r.notes.length, 4, JSON.stringify(r.notes));
+  const fs = r.notes.find(n => n.pitch === 66);
+  assert.strictEqual(fs.start, 2);
+  assert.strictEqual(fs.duration, 3); // 2 noires + 1 noire liée
+  const done = core.completeFrets(r.notes, r.tuning, 0);
+  const c5 = done.notes.find(n => n.start === 5);
+  assert.strictEqual(core.pitchOf(c5.string, c5.fret, r.tuning, 0), 72);
+});
+
+test("conversion vers/depuis les notes de Live", () => {
+  const notes = [{ string: 5, fret: 3, start: 0, duration: 1, velocity: 90 }];
+  const live = core.toLiveNotes(notes, STD, 0);
+  assert.deepStrictEqual(live, [{ pitch: 48, start_time: 0, duration: 1, velocity: 90 }]);
+  const back = core.fromLiveNotes(live, STD, 0).notes;
+  assert.strictEqual(core.pitchOf(back[0].string, back[0].fret, STD, 0), 48);
+});
+
+test("édition : ajout, remplacement, coupure, suppression, allongement", () => {
+  let n = [];
+  core.editAdd(n, 1, 0, 3, 1);
+  core.editAdd(n, 1, 0, 5, 1);            // même position : change la case
+  assert.strictEqual(n.length, 1);
+  assert.strictEqual(n[0].fret, 5);
+  core.editAdd(n, 1, 0.5, 7, 1);          // coupe la note précédente
+  assert.strictEqual(n[0].duration, 0.5);
+  core.editLengthen(n, 1, 0, 1, 0.25);    // ne dépasse pas la note suivante
+  assert.strictEqual(n[0].duration, 0.5);
+  core.editSetFret(n, 1, 0.6, 30);
+  assert.strictEqual(n[1].fret, 24);
+  core.editRemove(n, 1, 0.1);
+  assert.deepStrictEqual(n.map(x => x.fret), [24]);
+});
+
+console.log("\n" + passed + " tests réussis");
