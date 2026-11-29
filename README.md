@@ -31,7 +31,8 @@ Si la console Max affiche `js: can't find file tablive.js`, ajoute le dossier da
 
 | Geste | Effet |
 |---|---|
-| Clic sur une corde vide | Pose une note avec la case du réglage **Case** |
+| Clic sur un bouton de case (0 à 24, sous la tablature) | Choisit la case des prochaines notes, et change la case de la note sélectionnée |
+| Clic sur une corde vide | Pose une note avec la case choisie |
 | Clic sur une note puis glisser vers le haut ou le bas | Change la case |
 | Double-clic ou Alt+clic | Supprime la note |
 | Maj+clic / Cmd+clic | Allonge / raccourcit la note d'une double croche |
@@ -67,6 +68,7 @@ Le pitch bend MIDI agit sur tout le canal : si une autre note sonne en même tem
 |---|---|
 | `tabcore.js` | Moteur pur, sans Max ni Live : accordages, import ASCII et MusicXML, export ASCII, placement des doigtés (Viterbi sur les formes d'accord), opérations d'édition. |
 | `tablive.js` | Objet `[js]` : état de la tablature, fichiers (objet `File`), Live API (`get_notes_extended`, `remove_notes_extended`, `add_new_notes`, `create_clip`). |
+| `fretpad.js` | Objet `[jsui]` : rangée de boutons de cases 0 à 24. |
 | `tabview.js` | Objet `[jsui]` : dessin (mgraphics) et édition à la souris. Il envoie les éditions à `tablive.js`, qui lui renvoie l'état complet en JSON. |
 | `tabguitar.maxpat` | Le patch du device, généré par `tools/gen_patch.py`. |
 | `tests/` | Tests Node. `tablive.test.js` simule Max et Live avec de faux objets `outlet`, `File` et `LiveAPI`. |

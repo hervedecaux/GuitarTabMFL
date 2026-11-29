@@ -60,15 +60,22 @@ link("thisdev", 0, "m_init", 0)
 link("m_init", 0, "js", 0)
 
 # Éditeur graphique
-box("view", maxclass="jsui", filename="tabview.js", numinlets=1, numoutlets=1, outlettype=[""],
-    parameter_enable=0, patching_rect=[20, 400, 600, 146],
-    presentation=1, presentation_rect=[2, 2, 600, 146])
+box("view", maxclass="jsui", filename="tabview.js", numinlets=1, numoutlets=2, outlettype=["", ""],
+    parameter_enable=0, patching_rect=[20, 400, 600, 124],
+    presentation=1, presentation_rect=[2, 2, 600, 124])
 link("js", 0, "view", 0)
 link("view", 0, "js", 0)
 
+# Rangée de boutons de cases 0 à 24
+box("fretpad", maxclass="jsui", filename="fretpad.js", numinlets=1, numoutlets=1, outlettype=[""],
+    parameter_enable=0, patching_rect=[20, 530, 600, 20],
+    presentation=1, presentation_rect=[2, 128, 600, 20])
+link("fretpad", 0, "view", 0)
+link("view", 1, "fretpad", 0)
+
 # Statut
 obj("p_status", "prepend set", 1, 1, [""], [220, 360, 74, 22])
-msg("status", "Prêt", [220, 560, 600, 22], [2, 150, 600, 16])
+msg("status", "Prêt", [220, 580, 600, 22], [2, 150, 600, 16])
 link("js", 1, "p_status", 0)
 link("p_status", 0, "status", 0)
 
@@ -88,7 +95,6 @@ comment("c_tuning", "Accordage", [330, 20, 60, 18], [606, 2, 56, 18])
 
 rows = [  # id, nom, min, max, valeur initiale, message, destination
     ("capo", "Capo", 0, 12, 0, "capo", "js"),
-    ("fret", "Case", 0, 24, 0, "fret", "view"),
     ("bars", "Mesures", 1, 256, 4, "bars", "js"),
     ("viewbar", "Vue", 1, 256, 1, "viewbar", "view"),
 ]

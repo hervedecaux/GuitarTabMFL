@@ -92,8 +92,9 @@
      "maxclass": "jsui",
      "filename": "tabview.js",
      "numinlets": 1,
-     "numoutlets": 1,
+     "numoutlets": 2,
      "outlettype": [
+      "",
       ""
      ],
      "parameter_enable": 0,
@@ -101,14 +102,40 @@
       20,
       400,
       600,
-      146
+      124
      ],
      "presentation": 1,
      "presentation_rect": [
       2,
       2,
       600,
-      146
+      124
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "fretpad",
+     "maxclass": "jsui",
+     "filename": "fretpad.js",
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ],
+     "parameter_enable": 0,
+     "patching_rect": [
+      20,
+      530,
+      600,
+      20
+     ],
+     "presentation": 1,
+     "presentation_rect": [
+      2,
+      128,
+      600,
+      20
      ]
     }
    },
@@ -142,7 +169,7 @@
      ],
      "patching_rect": [
       220,
-      560,
+      580,
       600,
       22
      ],
@@ -331,87 +358,6 @@
    },
    {
     "box": {
-     "id": "fret",
-     "maxclass": "live.numbox",
-     "numinlets": 1,
-     "numoutlets": 2,
-     "outlettype": [
-      "",
-      "float"
-     ],
-     "parameter_enable": 1,
-     "patching_rect": [
-      520,
-      20,
-      44,
-      15
-     ],
-     "presentation": 1,
-     "presentation_rect": [
-      662,
-      44,
-      44,
-      15
-     ],
-     "varname": "Case",
-     "saved_attribute_attributes": {
-      "valueof": {
-       "parameter_longname": "Case",
-       "parameter_shortname": "Case",
-       "parameter_type": 1,
-       "parameter_unitstyle": 0,
-       "parameter_mmin": 0,
-       "parameter_mmax": 24,
-       "parameter_initial_enable": 1,
-       "parameter_initial": [
-        0
-       ]
-      }
-     }
-    }
-   },
-   {
-    "box": {
-     "id": "p_fret",
-     "maxclass": "newobj",
-     "text": "prepend fret",
-     "numinlets": 1,
-     "numoutlets": 1,
-     "outlettype": [
-      ""
-     ],
-     "patching_rect": [
-      520,
-      50,
-      90,
-      22
-     ]
-    }
-   },
-   {
-    "box": {
-     "id": "c_fret",
-     "maxclass": "comment",
-     "text": "Case",
-     "numinlets": 1,
-     "numoutlets": 0,
-     "patching_rect": [
-      570,
-      20,
-      50,
-      18
-     ],
-     "presentation": 1,
-     "presentation_rect": [
-      606,
-      42,
-      56,
-      18
-     ]
-    }
-   },
-   {
-    "box": {
      "id": "bars",
      "maxclass": "live.numbox",
      "numinlets": 1,
@@ -422,7 +368,7 @@
      ],
      "parameter_enable": 1,
      "patching_rect": [
-      620,
+      520,
       20,
       44,
       15
@@ -430,7 +376,7 @@
      "presentation": 1,
      "presentation_rect": [
       662,
-      64,
+      44,
       44,
       15
      ],
@@ -462,7 +408,7 @@
       ""
      ],
      "patching_rect": [
-      620,
+      520,
       50,
       90,
       22
@@ -477,7 +423,7 @@
      "numinlets": 1,
      "numoutlets": 0,
      "patching_rect": [
-      670,
+      570,
       20,
       50,
       18
@@ -485,7 +431,7 @@
      "presentation": 1,
      "presentation_rect": [
       606,
-      62,
+      42,
       56,
       18
      ]
@@ -503,7 +449,7 @@
      ],
      "parameter_enable": 1,
      "patching_rect": [
-      720,
+      620,
       20,
       44,
       15
@@ -511,7 +457,7 @@
      "presentation": 1,
      "presentation_rect": [
       662,
-      84,
+      64,
       44,
       15
      ],
@@ -543,7 +489,7 @@
       ""
      ],
      "patching_rect": [
-      720,
+      620,
       50,
       90,
       22
@@ -558,7 +504,7 @@
      "numinlets": 1,
      "numoutlets": 0,
      "patching_rect": [
-      770,
+      670,
       20,
       50,
       18
@@ -566,7 +512,7 @@
      "presentation": 1,
      "presentation_rect": [
       606,
-      82,
+      62,
       56,
       18
      ]
@@ -1198,6 +1144,30 @@
    {
     "patchline": {
      "source": [
+      "fretpad",
+      0
+     ],
+     "destination": [
+      "view",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "view",
+      1
+     ],
+     "destination": [
+      "fretpad",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
       "js",
       1
      ],
@@ -1275,30 +1245,6 @@
      ],
      "destination": [
       "js",
-      0
-     ]
-    }
-   },
-   {
-    "patchline": {
-     "source": [
-      "fret",
-      0
-     ],
-     "destination": [
-      "p_fret",
-      0
-     ]
-    }
-   },
-   {
-    "patchline": {
-     "source": [
-      "p_fret",
-      0
-     ],
-     "destination": [
-      "view",
       0
      ]
     }

@@ -1,7 +1,8 @@
 // tabview.js — objet [jsui] : affichage et édition de la tablature à la souris.
 //
 // Souris :
-//   clic sur une corde vide      -> pose une note avec la case choisie ("Case")
+//   clic sur une corde vide      -> pose une note avec la case choisie dans la
+//                                   rangée de boutons (fretpad.js)
 //   clic + glisser vertical      -> change la case de la note (haut = plus aigu)
 //   double-clic ou Alt+clic      -> supprime la note
 //   Maj+clic / Cmd+clic          -> allonge / raccourcit la note d'une double croche
@@ -10,14 +11,15 @@
 //
 // Messages reçus : state <json>, fret <n>, viewbar <n>, zoom <pixels par double croche>,
 //                  tech <index>
-// Messages envoyés : edit_add / edit_remove / edit_fret / edit_len / edit_tech (vers tablive.js)
+// Messages envoyés : sortie 0 -> edit_add / edit_remove / edit_fret / edit_len / edit_tech (vers tablive.js)
+//                   sortie 1 -> set <case> (vers fretpad.js, case de la note sélectionnée)
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
 mgraphics.autofill = 0;
 
 inlets = 1;
-outlets = 1;
+outlets = 2;
 
 var S = { notes: [], labels: ["e", "B", "G", "D", "A", "E"], strings: 6, bars: 4, beatsPerBar: 4, step: 0.25 };
 var firstBar = 0;
@@ -93,8 +95,11 @@ function state(json) {
   mgraphics.redraw();
 }
 
+// Case choisie dans la rangée de boutons : sert pour les prochaines notes,
+// et s'applique tout de suite à la note sélectionnée.
 function fret(n) {
   currentFret = Math.max(0, Math.min(24, n | 0));
+  if (selected) outlet(0, "edit_fret", selected.s, selected.t, currentFret);
 }
 
 function viewbar(n) {
@@ -238,6 +243,7 @@ function onclick(x, y, button, cmd, shift, capslock, option, ctrl) {
   }
   if (n) {
     selected = { s: n.string, t: n.start };
+    outlet(1, "set", n.fret);
     mgraphics.redraw();
     drag = { s: n.string, t: n.start, y0: y, fret0: n.fret, last: n.fret };
     return;
@@ -265,6 +271,7 @@ function ondrag(x, y, button) {
   if (f !== drag.last) {
     drag.last = f;
     outlet(0, "edit_fret", drag.s, drag.t, f);
+    outlet(1, "set", f);
   }
 }
 ondrag.local = 1;
