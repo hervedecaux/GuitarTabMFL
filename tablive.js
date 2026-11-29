@@ -93,6 +93,7 @@ function clear() {
 function edit_add(string, time, fret) {
   core.editAdd(notes, string, time, fret, STEP);
   send();
+  status("Note ajoutée : corde " + string + ", case " + fret + ", temps " + time + " (" + notes.length + " notes)");
 }
 
 function edit_remove(string, time) {
@@ -239,20 +240,67 @@ function parseLiveNotes(raw) {
   return obj.notes || [];
 }
 
+function countClipNotes(clip, span) {
+  try {
+    return parseLiveNotes(clip.call("get_notes_extended", 0, 128, 0, span)).length;
+  } catch (e) {
+    post("TabGuitar: lecture de contrôle impossible : " + e + "\n");
+    return -1;
+  }
+}
+
+// Ajoute les notes au clip. Essaie l'API moderne (Live 11+) avec un objet JS,
+// puis avec un Dict Max, puis l'ancienne API set_notes. Retourne la méthode
+// qui a fonctionné, ou null.
+function addNotes(clip, liveNotes, span) {
+  var attempts = [
+    ["add_new_notes (objet)", function () { clip.call("add_new_notes", { notes: liveNotes }); }],
+    ["add_new_notes (Dict)", function () {
+      var d = new Dict();
+      d.parse(JSON.stringify({ notes: liveNotes }));
+      clip.call("add_new_notes", "dictionary", d.name);
+    }],
+    ["set_notes", function () {
+      clip.call("set_notes");
+      clip.call("notes", liveNotes.length);
+      for (var i = 0; i < liveNotes.length; i++) {
+        var n = liveNotes[i];
+        clip.call("note", n.pitch, n.start_time.toFixed(6), n.duration.toFixed(6), n.velocity, 0);
+      }
+      clip.call("done");
+    }]
+  ];
+  for (var a = 0; a < attempts.length; a++) {
+    try {
+      attempts[a][1]();
+    } catch (e) {
+      post("TabGuitar: " + attempts[a][0] + " a échoué : " + e + "\n");
+      continue;
+    }
+    var count = countClipNotes(clip, span);
+    post("TabGuitar: " + attempts[a][0] + " -> " + count + " notes dans le clip\n");
+    if (count !== 0) return attempts[a][0];
+  }
+  return null;
+}
+
 function writeclip() {
+  if (!notes.length) { status("La tablature est vide : pose ou importe des notes avant d'écrire dans le clip"); return; }
   var t = targetClip(true);
   if (t.error) { status(t.error); return; }
   var clip = t.clip;
+  post("TabGuitar: clip ciblé " + cleanPath(clip) + "\n");
   if (parseInt(clip.get("is_midi_clip"), 10) !== 1) { status("Le clip ciblé n'est pas un clip MIDI"); return; }
   var length = parseFloat(clip.get("length"));
+  var span = Math.max(length, barCount * BEATS_PER_BAR, core.notesEnd(notes)) + 64;
   var liveNotes = core.toLiveNotes(notes, tuningPitches, capoValue);
   try {
-    clip.call("remove_notes_extended", 0, 128, -1000, Math.max(length, barCount * BEATS_PER_BAR) + 2000);
-    if (liveNotes.length) clip.call("add_new_notes", { notes: liveNotes });
+    clip.call("remove_notes_extended", 0, 128, 0, span);
   } catch (e) {
-    status("Erreur Live API : " + e);
-    return;
+    post("TabGuitar: remove_notes_extended a échoué : " + e + "\n");
   }
+  var method = addNotes(clip, liveNotes, span);
+  if (!method) { status("Live n'a accepté aucune note : ouvre la Max Console (Window > Max Console) et envoie-moi les lignes TabGuitar"); return; }
   var end = core.notesEnd(notes);
   var msg = liveNotes.length + " notes écrites dans " + (t.created ? "un nouveau clip" : "le clip \"" + clip.get("name") + "\"");
   if (end > length + 1e-6 && !t.created) msg += " (attention : des notes dépassent la fin du clip)";

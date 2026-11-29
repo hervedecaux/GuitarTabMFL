@@ -34,8 +34,9 @@ function File(p, mode) {
   this.writestring = s => { this._w += s; };
   this.close = () => { if (mode === "write") fs.writeFileSync(this._p, this._w); };
 }
+function Dict() { this.name = "u123"; this.parse = s => { this.data = JSON.parse(s); }; }
 const ctx = {
-  outlet: (i, ...a) => out.push([i, ...a]), post: () => {}, LiveAPI, File, JSON, Math,
+  Dict, outlet: (i, ...a) => out.push([i, ...a]), post: () => {}, LiveAPI, File, JSON, Math,
   require: n => require(path.join(__dirname, "..", n + ".js"))
 };
 vm.createContext(ctx);
@@ -69,3 +70,24 @@ const tmp = path.join(require("os").tmpdir(), "tab-export");
 ctx.savefile(tmp);
 assert.ok(fs.readFileSync(tmp + ".txt", "utf8").includes("A|"));
 console.log("ok   export : " + lastStatus());
+
+// Repli : si Live refuse l'objet JS, le Dict puis set_notes sont essayés.
+liveCalls.length = 0;
+const origLive = ctx.LiveAPI;
+ctx.LiveAPI = function (p) {
+  const api = new origLive(p);
+  const call = api.call;
+  api.call = (...args) => {
+    if (args[0] === "add_new_notes" && typeof args[1] === "object") throw new Error("argument refusé");
+    return call(...args);
+  };
+  return api;
+};
+ctx.writeclip();
+assert.ok(liveCalls.some(c => c[1] === "add_new_notes" && c[2] === "dictionary"), "le repli Dict doit être essayé");
+console.log("ok   repli sur un Dict quand l'objet JS est refusé : " + lastStatus());
+
+ctx.clear();
+ctx.writeclip();
+assert.ok(/vide/.test(lastStatus()));
+console.log("ok   tablature vide signalée : " + lastStatus());
