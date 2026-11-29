@@ -19,8 +19,9 @@ Guitar Pro (`.gp`, `.gp5`, `.gpx`) n'est pas lu directement : dans Guitar Pro, f
 2. Dans Live, glisse un **Max MIDI Effect** (Browser > Max for Live) sur une piste MIDI qui contient un instrument (une guitare de Live ou un sampler, par exemple).
 3. Clique sur le bouton **Edit** du device pour ouvrir l'éditeur Max.
 4. Dans Max : **File > Open** puis ouvre `tabguitar.maxpat`. Sélectionne tout (Cmd+A), copie (Cmd+C), reviens dans la fenêtre du device, supprime les objets présents par défaut et colle (Cmd+V).
-5. Enregistre le device (**File > Save As…**) sous `TabGuitar.amxd`, **dans le même dossier** que `tablive.js`, `tabview.js` et `tabcore.js`.
-6. Ferme l'éditeur. Le device s'affiche en vue présentation.
+5. Toujours dans l'éditeur du device, ouvre l'inspecteur du patch (**View > Patcher Inspector**, ou Cmd+Maj+I avec rien de sélectionné) et coche **Open in Presentation**. Le copier-coller ne transporte que les objets, pas ce réglage : sans lui, Live affiche le haut du patch d'édition au lieu de l'interface.
+6. Enregistre le device (**File > Save As…**) sous `TabGuitar.amxd`, **dans le même dossier** que `tablive.js`, `tabview.js` et `tabcore.js`.
+7. Ferme l'éditeur. Le device s'affiche en vue présentation.
 
 Si la console Max affiche `js: can't find file tablive.js`, ajoute le dossier dans **Options > File Preferences** de Max. Pour partager le device ou le déplacer, utilise **Freeze Device** : cela intègre les fichiers `.js` dans le `.amxd`.
 
